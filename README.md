@@ -132,6 +132,7 @@ Formal table-based CV format for professional applications
 
 ### Template Selection
 <img width="1254" height="615" alt="image" src="https://github.com/user-attachments/assets/00cec01e-dcf6-4649-9525-5515d1114cb1" />
+<img width="1355" height="618" alt="image" src="https://github.com/user-attachments/assets/b300bd84-4377-4800-a689-58ed77d61f0a" />
 <img width="1343" height="612" alt="image" src="https://github.com/user-attachments/assets/1da90a80-64b2-41c2-9987-95aeead16e20" />
 <img width="1336" height="627" alt="image" src="https://github.com/user-attachments/assets/495b6cde-7713-488e-887e-d479b731de4f" />
 <img width="1343" height="612" alt="image" src="https://github.com/user-attachments/assets/5db94216-6ac8-4b8b-9090-4268dc5681e2" />
