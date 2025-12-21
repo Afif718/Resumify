@@ -86,16 +86,34 @@ export const TechSidebarTemplate: React.FC<TemplateProps> = ({ data }) => {
           )}
           {personalInfo.linkedin && (
             <div className="flex items-center gap-1">
-              <Linkedin className="w-3 h-3" style={{ color: colors.accent }} />
-              <a href={personalInfo.linkedin} className="hover:underline">LinkedIn</a>
+              <a 
+                href={personalInfo.linkedin} 
+                target="_blank" 
+                rel="noopener noreferrer" 
+                title={personalInfo.linkedin} 
+                className="flex items-center gap-1 hover:underline"
+              >
+                <Linkedin className="w-3 h-3" style={{ color: colors.accent }} />
+                LinkedIn
+              </a>
             </div>
           )}
+
           {personalInfo.github && (
             <div className="flex items-center gap-1">
-              <Github className="w-3 h-3" style={{ color: colors.accent }} />
-              <a href={personalInfo.github} className="hover:underline">GitHub</a>
+              <a 
+                href={personalInfo.github} 
+                target="_blank" 
+                rel="noopener noreferrer" 
+                title={personalInfo.github} 
+                className="flex items-center gap-1 hover:underline"
+              >
+                <Github className="w-3 h-3" style={{ color: colors.accent }} />
+                GitHub
+              </a>
             </div>
           )}
+
         </div>
       </div>
 
