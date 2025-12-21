@@ -10,6 +10,7 @@ import { cn } from '../lib/utils';
 import { useResume } from '../contexts/ResumeContext';
 import { exportResumeAsJSON, importResumeFromJSON } from '../utils/resumeImportExport';
 import { useToast } from '../components/ui/use-toast';
+import html2pdf from 'html2pdf.js';
 
 const ResumeContent: React.FC = () => {
   const [showPreview, setShowPreview] = useState(true);
@@ -35,117 +36,38 @@ const ResumeContent: React.FC = () => {
     return () => clearTimeout(timeoutId);
   }, [state.resumeData, state.resumeData.pageFormat]);
 
-  const handleDownloadPDF = async () => {
+  
+
+  const handleDownloadPDF = () => {
+    const resumeElement = document.getElementById('resume-content');
+    if (!resumeElement) return;
+
+    const options: any = {
+      margin: 0.75,
+      filename: 'Resume.pdf',
+      image: { type: 'jpeg', quality: 0.98 },
+      html2canvas: { scale: 2, logging: false, useCORS: true },
+      jsPDF: {
+        unit: 'in',
+        format: state.resumeData.pageFormat === 'a4' ? 'a4' : 'letter',
+        orientation: 'portrait',
+      },
+      pagebreak: { mode: ['css', 'legacy'] },
+    };
+
     try {
-      const resumeElement = document.getElementById('resume-content');
-      if (!resumeElement) return;
-
-      // Get the current styles from the main document
-      const allStyles = Array.from(document.styleSheets)
-        .map(styleSheet => {
-          try {
-            return Array.from(styleSheet.cssRules)
-              .map(rule => rule.cssText)
-              .join('\n');
-          } catch (e) {
-            return '';
-          }
-        })
-        .join('\n');
-
-      const pageSize = state.resumeData.pageFormat === 'a4' ? 'A4' : 'Letter';
-      const pageWidth = state.resumeData.pageFormat === 'a4' ? '210mm' : '8.5in';
-      const pageHeight = state.resumeData.pageFormat === 'a4' ? '297mm' : '11in';
-      
-      const printWindow = window.open('', '_blank');
-      if (!printWindow) return;
-
-      printWindow.document.write(`
-        <!DOCTYPE html>
-        <html>
-          <head>
-            <title>Resume</title>
-            <meta charset="UTF-8">
-            <style>
-              @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
-              
-              @page { 
-                size: ${pageSize}; 
-                margin: 0;
-                padding: 0;
-              }
-              
-              * {
-                margin: 0;
-                padding: 0;
-                box-sizing: border-box;
-              }
-              
-              body { 
-                margin: 0;
-                padding: 0;
-                font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
-                background: white;
-                color: #1f2937;
-                font-size: 11px;
-                line-height: 1.35;
-                -webkit-print-color-adjust: exact;
-                print-color-adjust: exact;
-              }
-              
-              .resume-content {
-                width: ${pageWidth};
-                min-height: ${pageHeight};
-                padding: 0.75in;
-                background: white;
-                font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
-                font-size: 11px;
-                line-height: 1.35;
-                color: #1f2937;
-              }
-              
-              ${allStyles}
-              
-              @media print {
-                body, .resume-content { 
-                  -webkit-print-color-adjust: exact;
-                  print-color-adjust: exact;
-                }
-                
-                .resume-content {
-                  box-shadow: none !important;
-                  border-radius: 0 !important;
-                }
-              }
-            </style>
-          </head>
-          <body>
-            <div class="resume-content">${resumeElement.innerHTML}</div>
-          </body>
-        </html>
-      `);
-      
-      printWindow.document.close();
-      
-      // Wait for fonts and styles to load
-      setTimeout(() => {
-        printWindow.focus();
-        printWindow.print();
-        
-        // Close the print window after printing and ensure we stay on current page
-        printWindow.addEventListener('afterprint', () => {
-          printWindow.close();
+      html2pdf()
+        .set(options)
+        .from(resumeElement)
+        .save()
+        .then(() => {
+          toast({
+            title: "PDF Generated",
+            description: "Your resume has been downloaded successfully.",
+          });
         });
-        
-        // Fallback close after timeout
-        setTimeout(() => {
-          if (!printWindow.closed) {
-            printWindow.close();
-          }
-        }, 500);
-      }, 1000);
     } catch (error) {
-      console.error('Error generating PDF:', error);
+      console.error('PDF Generation Error:', error);
       toast({
         title: "PDF Generation Failed",
         description: "There was an error generating your PDF. Please try again.",
@@ -153,6 +75,8 @@ const ResumeContent: React.FC = () => {
       });
     }
   };
+
+
 
   const handleExportJSON = () => {
     const success = exportResumeAsJSON(exportResumeData());

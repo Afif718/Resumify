@@ -85,37 +85,35 @@ export const TechSidebarTemplate: React.FC<TemplateProps> = ({ data }) => {
             </div>
           )}
           {personalInfo.linkedin && (
-            <div className="flex items-center gap-1">
-              <a 
-                href={personalInfo.linkedin} 
-                target="_blank" 
-                rel="noopener noreferrer" 
-                title={personalInfo.linkedin} 
-                className="flex items-center gap-1 hover:underline"
-              >
-                <Linkedin className="w-3 h-3" style={{ color: colors.accent }} />
-                LinkedIn
-              </a>
-            </div>
+            <a 
+              href={personalInfo.linkedin} 
+              target="_blank" 
+              rel="noopener noreferrer" 
+              title={personalInfo.linkedin} 
+              className="flex items-center gap-1 hover:underline"
+            >
+              <Linkedin className="w-3 h-3" style={{ color: colors.accent }} />
+              LinkedIn
+            </a>
           )}
 
           {personalInfo.github && (
-            <div className="flex items-center gap-1">
-              <a 
-                href={personalInfo.github} 
-                target="_blank" 
-                rel="noopener noreferrer" 
-                title={personalInfo.github} 
-                className="flex items-center gap-1 hover:underline"
-              >
-                <Github className="w-3 h-3" style={{ color: colors.accent }} />
-                GitHub
-              </a>
-            </div>
+            <a 
+              href={personalInfo.github} 
+              target="_blank" 
+              rel="noopener noreferrer" 
+              title={personalInfo.github} 
+              className="flex items-center gap-1 hover:underline"
+            >
+              <Github className="w-3 h-3" style={{ color: colors.accent }} />
+              GitHub
+            </a>
           )}
+
 
         </div>
       </div>
+
 
       {/* Two Column Layout */}
       <div className="flex gap-6">
