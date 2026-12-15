@@ -5,6 +5,7 @@ import { Github, Linkedin, Globe, ArrowLeft, Server, Cpu, Shield, Heart } from '
 import { Link } from 'react-router-dom';
 import { Header } from '../components/layout/Header';
 import { useDocumentMeta } from '../hooks/useDocumentMeta';
+import afifProfile from '../assets/afif-profile.jpg';
 
 export const About: React.FC = () => {
   useDocumentMeta(
@@ -38,8 +39,12 @@ export const About: React.FC = () => {
           {/* Main card */}
           <Card className="mb-8 resume-shadow">
             <CardHeader className="text-center pb-6">
-              <div className="w-24 h-24 sm:w-32 sm:h-32 mx-auto mb-6 rounded-full bg-gradient-primary flex items-center justify-center">
-                <Server className="w-12 h-12 sm:w-16 sm:h-16 text-white" />
+              <div className="w-24 h-24 sm:w-32 sm:h-32 mx-auto mb-6 rounded-full overflow-hidden border-2 border-primary/20 shadow-md bg-white">
+                <img
+                  src={afifProfile}
+                  alt="M. H. A. Afif"
+                  className="w-full h-full object-cover object-top"
+                />
               </div>
               <CardTitle className="text-2xl sm:text-3xl font-bold mb-2">
                 Mustahoshin Hossain Ahamed Afif
