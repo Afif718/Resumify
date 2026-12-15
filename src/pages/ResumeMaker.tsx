@@ -33,10 +33,12 @@ import {
   SlidersHorizontal,
   Sparkles,
   Upload,
+  X,
 } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { TEMPLATE_CONFIGS, TemplateType } from '../types/resume';
 import { exportResumeAsJSON, importResumeFromJSON } from '../utils/resumeImportExport';
+import { isResumeEmpty, withSampleFallback } from '../utils/resumeHelpers';
 import { useToast } from '../components/ui/use-toast';
 import { useDocumentMeta } from '../hooks/useDocumentMeta';
 
@@ -61,8 +63,23 @@ const ResumeContent: React.FC = () => {
     updateFontFamily,
     updateColors,
   } = useResume();
+  const [showSamplePopup, setShowSamplePopup] = useState(
+    () =>
+      isResumeEmpty(state.resumeData) ||
+      state.resumeData.personalInfo.email === 'alex.morgan@example.com'
+  );
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
+
+  useEffect(() => {
+    void import('../utils/studioFonts');
+  }, []);
+
+  useEffect(() => {
+    if (!showSamplePopup) return;
+    const timer = window.setTimeout(() => setShowSamplePopup(false), 10000);
+    return () => window.clearTimeout(timer);
+  }, [showSamplePopup]);
 
   useEffect(() => {
     const requestedTemplate = searchParams.get('template') as TemplateType | null;
@@ -97,8 +114,10 @@ const ResumeContent: React.FC = () => {
     if (isGeneratingPdf) return;
     setIsGeneratingPdf(true);
     try {
+      // Yield one frame so the button spinner paints immediately (keeps INP crisp)
+      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
       const { downloadResumePdf } = await import('../pdf/pdfExport');
-      const filename = await downloadResumePdf(exportResumeData());
+      const filename = await downloadResumePdf(withSampleFallback(exportResumeData()));
       toast({
         title: 'PDF Downloaded',
         description: `Saved "${filename}" with selectable ATS-friendly text.`,
@@ -178,6 +197,32 @@ const ResumeContent: React.FC = () => {
   return (
     <div className="min-h-screen bg-surface flex flex-col">
       <Header />
+
+      {showSamplePopup && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed top-20 left-1/2 -translate-x-1/2 z-[60] w-[calc(100%-2rem)] max-w-md rounded-xl border border-slate-700/80 bg-slate-900/95 text-slate-50 backdrop-blur-md shadow-2xl p-4 flex items-start gap-3 animate-in fade-in slide-in-from-top-3 duration-200"
+        >
+          <div className="w-8 h-8 rounded-lg bg-sky-500/20 text-sky-300 flex items-center justify-center flex-shrink-0 mt-0.5">
+            <Sparkles className="w-4 h-4" />
+          </div>
+          <div className="flex-1 min-w-0">
+            <p className="text-sm font-semibold text-white">Sample Resume Preview</p>
+            <p className="text-xs text-slate-300 leading-relaxed mt-0.5">
+              A sample resume is currently shown in the preview so you can explore layouts right away. Enter your own details anytime to replace it.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowSamplePopup(false)}
+            aria-label="Dismiss notification"
+            className="text-slate-400 hover:text-white transition-colors p-0.5 rounded"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
 
       <main className="container mx-auto px-3 sm:px-4 py-4 sm:py-5 flex-1 flex flex-col">
         {/* Multi-page notice */}

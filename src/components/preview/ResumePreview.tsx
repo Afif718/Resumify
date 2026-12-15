@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { memo, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { useResume } from '../../contexts/ResumeContext';
 import { TechSidebarTemplate } from './templates/TechSidebarTemplate';
 import { BusinessProfessionalTemplate } from './templates/BusinessProfessionalTemplate';
@@ -7,7 +7,7 @@ import { ElegantTimelineTemplate } from './templates/ElegantTimelineTemplate';
 import { CreativeModernTemplate } from './templates/CreativeModernTemplate';
 import { JakeClassicTemplate } from './templates/JakeClassicTemplate';
 import { HarvardExecutiveTemplate } from './templates/HarvardExecutiveTemplate';
-import { resolveCssFontFamily } from '../../utils/resumeHelpers';
+import { isResumeEmpty, resolveCssFontFamily, withSampleFallback } from '../../utils/resumeHelpers';
 import { Button } from '../ui/button';
 import { Maximize2, ZoomIn, ZoomOut } from 'lucide-react';
 
@@ -15,11 +15,13 @@ interface ResumePreviewProps {
   onPageCountChange?: (pageCount: number) => void;
 }
 
-export const ResumePreview: React.FC<ResumePreviewProps> = ({
+export const ResumePreview: React.FC<ResumePreviewProps> = memo(({
   onPageCountChange,
 }) => {
   const { state } = useResume();
-  const { resumeData } = state;
+  const deferredData = useDeferredValue(state.resumeData);
+  const isSamplePreview = isResumeEmpty(deferredData);
+  const resumeData = useMemo(() => withSampleFallback(deferredData), [deferredData]);
 
   // Observe the non-scrolling outer wrapper so scrollbars never trigger ResizeObserver loops
   const outerRef = useRef<HTMLDivElement>(null);
@@ -71,7 +73,7 @@ export const ResumePreview: React.FC<ResumePreviewProps> = ({
     const observer = new ResizeObserver(measure);
     observer.observe(el);
     return () => observer.disconnect();
-  }, [resumeData, pagePaddingPx]);
+  }, [pagePaddingPx]);
 
   const effectivePages = Math.max(
     1,
@@ -141,6 +143,14 @@ export const ResumePreview: React.FC<ResumePreviewProps> = ({
           <span>
             {effectivePages} {effectivePages === 1 ? 'Page' : 'Pages'}
           </span>
+          {isSamplePreview && (
+            <span
+              className="hidden sm:inline-flex items-center rounded-full bg-primary/10 text-primary px-2 py-0.5 text-[11px] font-medium"
+              title="Showing sample resume preview until you enter your own details"
+            >
+              Sample preview
+            </span>
+          )}
         </div>
 
         <div className="flex items-center gap-1">
@@ -246,4 +256,6 @@ export const ResumePreview: React.FC<ResumePreviewProps> = ({
       </div>
     </div>
   );
-};
+});
+
+ResumePreview.displayName = 'ResumePreview';

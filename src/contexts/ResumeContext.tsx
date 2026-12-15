@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useReducer, ReactNode } from 'react';
+import React, { createContext, useContext, useEffect, useReducer, useRef, ReactNode } from 'react';
 import { ResumeData, DEFAULT_COLORS, DEFAULT_SECTIONS } from '../types/resume';
 import { normalizeResumeData } from '../utils/resumeHelpers';
 import { SAMPLE_RESUME_DATA } from '../utils/sampleResume';
@@ -197,14 +197,41 @@ const ResumeContext = createContext<ResumeContextType | undefined>(undefined);
 
 export const ResumeProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [state, dispatch] = useReducer(resumeReducer, initialState, loadInitialState);
+  const latestDataRef = useRef(state.resumeData);
+  latestDataRef.current = state.resumeData;
 
   useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state.resumeData));
-    } catch {
-      // Ignore storage quota or private-mode errors
-    }
+    // Debounce JSON serialization & localStorage writes off the hot keystroke frame for low INP
+    const timer = window.setTimeout(() => {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state.resumeData));
+      } catch {
+        // Ignore storage quota or private-mode errors
+      }
+    }, 350);
+
+    return () => window.clearTimeout(timer);
   }, [state.resumeData]);
+
+  useEffect(() => {
+    const flushToStorage = () => {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(latestDataRef.current));
+      } catch {
+        // Ignore storage errors on page hide
+      }
+    };
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') flushToStorage();
+    };
+    window.addEventListener('pagehide', flushToStorage);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => {
+      window.removeEventListener('pagehide', flushToStorage);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      flushToStorage();
+    };
+  }, []);
 
   const updatePersonalInfo = (data: Partial<ResumeData['personalInfo']>) => {
     dispatch({ type: 'UPDATE_PERSONAL_INFO', payload: data });
@@ -276,7 +303,17 @@ export const ResumeProvider: React.FC<{ children: ReactNode }> = ({ children }) 
   };
 
   const loadSampleResume = () => {
-    dispatch({ type: 'IMPORT_RESUME_DATA', payload: SAMPLE_RESUME_DATA });
+    dispatch({
+      type: 'IMPORT_RESUME_DATA',
+      payload: {
+        ...SAMPLE_RESUME_DATA,
+        template: state.resumeData.template,
+        colors: state.resumeData.colors,
+        fontFamily: state.resumeData.fontFamily,
+        fontSize: state.resumeData.fontSize,
+        pageFormat: state.resumeData.pageFormat,
+      },
+    });
   };
 
   const importResumeData = (data: ResumeData) => {

@@ -4,6 +4,7 @@ import {
   ResumeData,
   TemplateType,
 } from '../types/resume';
+import { SAMPLE_RESUME_DATA } from './sampleResume';
 
 const SHORT_MONTHS = [
   'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
@@ -44,6 +45,44 @@ export function formatResumeDate(
   }
 
   return trimmed;
+}
+
+/**
+ * Returns true when no user-entered content exists in the resume draft.
+ */
+export function isResumeEmpty(data: ResumeData): boolean {
+  const { personalInfo, summary, experience, education, projects, skills, customSections } = data;
+  const hasPersonal = Object.values(personalInfo).some(
+    (val) => typeof val === 'string' && val.trim().length > 0
+  );
+  const hasSkills =
+    (skills?.simple?.length ?? 0) > 0 || (skills?.categorized?.length ?? 0) > 0;
+
+  return (
+    !hasPersonal &&
+    !summary?.trim() &&
+    experience.length === 0 &&
+    education.length === 0 &&
+    projects.length === 0 &&
+    !hasSkills &&
+    customSections.length === 0
+  );
+}
+
+/**
+ * Merges active style choices onto sample data when the resume draft is empty.
+ */
+export function withSampleFallback(data: ResumeData): ResumeData {
+  if (!isResumeEmpty(data)) return data;
+  return {
+    ...SAMPLE_RESUME_DATA,
+    template: data.template,
+    colors: data.colors,
+    fontFamily: data.fontFamily,
+    fontSize: data.fontSize,
+    pageFormat: data.pageFormat,
+    sections: data.sections,
+  };
 }
 
 /**

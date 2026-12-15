@@ -12,6 +12,7 @@ import { SectionManager } from './sections/SectionManager';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../ui/tabs';
 import { Button } from '../ui/button';
 import { useResume } from '../../contexts/ResumeContext';
+import { isResumeEmpty } from '../../utils/resumeHelpers';
 import { LayoutGrid, Sparkles, Upload } from 'lucide-react';
 
 export type BuilderPanel = 'templates' | 'content' | 'design' | 'layout';
@@ -31,14 +32,7 @@ export const ResumeForm: React.FC<ResumeFormProps> = ({
 }) => {
   const [activeTab, setActiveTab] = useState('personal');
   const { state } = useResume();
-  const { personalInfo, summary, experience, education, projects } = state.resumeData;
-
-  const isResumeBlank =
-    !personalInfo.fullName?.trim() &&
-    !summary?.trim() &&
-    experience.length === 0 &&
-    education.length === 0 &&
-    projects.length === 0;
+  const isResumeBlank = isResumeEmpty(state.resumeData);
 
   if (activePanel === 'templates') {
     return (
