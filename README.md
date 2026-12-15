@@ -11,8 +11,6 @@
 ![Stars](https://img.shields.io/github/stars/Afif718/Resumify?style=social)
 ![Forks](https://img.shields.io/github/forks/Afif718/Resumify?style=social)
 
-> **Build a polished workflow right in your browser.**
-
 ### [Try the Live Demo →](https://resumify-by-afif.netlify.app/)
 *No installation. No account. Everything runs 100% privately in your browser.*
 
@@ -28,13 +26,14 @@ Everything runs locally in your browser with automatic `localStorage` persistenc
 
 ## Key Features
 
-- **7 ATS-Friendly Templates** — from modern full-bleed sidebar layouts to Overleaf-inspired Jake's Classic and Harvard Executive single-column formats
+- **7 ATS-Friendly Templates** — from modern full-bleed sidebar layouts to Overleaf-inspired Jake's Classic and Harvard Executive single-column formats, plus `/resume-maker?template=<id>` deep links from the home gallery
+- **Intuitive 4-Tab Studio Workflow** — dedicated **Templates (7)**, **Content** (`Personal`, `Work & Projects`, `Education & Skills`, `Extra Sections`), **Design**, and **Page & Order** tabs with a Quick-Start onboarding banner for blank drafts and a clickable active-template pill in **Live Preview**
 - **Direct Vector PDF Download** — powered by `@react-pdf/renderer` with selectable text, clickable links, and clean multi-page margins
 - **Locally Bundled Executive Fonts** — Inter, EB Garamond, Lato, Source Sans 3, and Roboto bundled locally so the preview and PDF match offline and online
-- **Multi-Page Support & Live Zoom** — automatic page-break indicators, `Fit` / zoom controls, and US Letter or A4 formatting
-- **100% Privacy-First** — auto-saved locally in `localStorage` with zero backend, zero accounts, and zero telemetry
+- **Multi-Page Support & Stable Mobile Zoom** — automatic page-break indicators, `Fit` / zoom controls, US Letter or A4 formatting, and jitter-free preview scaling down to `320px` mobile viewports
+- **100% Privacy-First** — auto-saved locally in `localStorage` (`Auto-saved` status indicator) with zero backend, zero accounts, and zero telemetry
 - **JSON Import & Export** — portable resume backups with schema normalization and prototype-safe validation
-- **One-Click Sample Resume** — populate realistic data instantly to preview templates and test PDFs
+- **Interactive Landing Page & End-User FAQs** — template showcase with instant studio links, feature breakdown, and expandable ATS/formatting FAQ accordion
 - **Mobile & Desktop Responsive** — seamless Editor / Live Preview switcher on mobile and side-by-side workspace on desktop
 
 ---
@@ -122,10 +121,10 @@ npm run preview
 
 ## Quick Start
 
-1. Open `/resume-maker`.
-2. Browse all **7 layouts** immediately in the **Templates** tab (or click **Sample** in the preview toolbar).
-3. Switch fonts and color themes under **Design**, and set US Letter / A4 or reorder sections under **Page & Order**.
-4. Click **Download PDF** to save `<Your_Name>_Resume.pdf` directly to your Downloads folder.
+1. Open `/resume-maker` (or click **Use \<Template>** on any card from `/` to launch directly with that template selected).
+2. Use the top-level **Templates (7)** tab to switch layouts anytime, or click **Load Sample Resume** / **Import JSON** from the **Quick Start** banner in **Content** (or **Sample** in the **Live Preview** toolbar).
+3. Edit sections across **Personal**, **Work & Projects**, **Education & Skills**, and **Extra Sections**, customize typography/colors under **Design**, and set US Letter / A4 or reorder sections under **Page & Order**.
+4. Click **Download PDF** to save `<Your_Name>_Resume.pdf` directly to your Downloads folder with selectable text.
 
 ---
 
