@@ -94,7 +94,7 @@ export const About: React.FC = () => {
                       rel="noopener noreferrer"
                     >
                       <Globe className="w-5 h-5" />
-                      M. H. A. Afif&apos;s Portfolio | SystemSage
+                      Website
                     </a>
                   </Button>
 

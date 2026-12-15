@@ -148,6 +148,6 @@ Licensed under the [MIT License](LICENSE).
 ## Author
 
 **M. H. A. Afif** — IT Professional  
-- Website: [M. H. A. Afif's Portfolio | SystemSage](https://afif.systemsage.tech/)
+- [Website](https://afif.systemsage.tech/)
 - GitHub: [@Afif718](https://github.com/Afif718)
 - LinkedIn: [M. H. A. Afif](https://www.linkedin.com/in/mha-afif/)

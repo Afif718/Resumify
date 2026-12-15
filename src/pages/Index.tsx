@@ -438,36 +438,61 @@ const Index = () => {
       </main>
 
       {/* Footer */}
-      <footer className="border-t border-border bg-card py-8">
-        <div className="container mx-auto px-4 max-w-6xl flex flex-col sm:flex-row items-center justify-between gap-4 text-sm text-text-secondary">
-          <div className="flex items-center gap-2">
-            <FileText className="w-4 h-4 text-primary" />
-            <span className="font-semibold text-foreground">Resumify</span>
-            <span>• Professional Resume &amp; CV Studio</span>
+      <footer className="border-t border-border bg-card">
+        <div className="container mx-auto px-4 py-8 sm:py-9 max-w-6xl">
+          <div className="flex flex-col md:flex-row items-center md:items-start justify-between gap-6">
+            {/* Brand & Motto */}
+            <div className="flex flex-col items-center md:items-start text-center md:text-left gap-1.5">
+              <div className="flex items-center gap-2">
+                <div className="w-7 h-7 rounded-md bg-gradient-primary flex items-center justify-center flex-shrink-0">
+                  <FileText className="w-4 h-4 text-white" />
+                </div>
+                <span className="text-base font-bold text-foreground">Resumify</span>
+              </div>
+              <p className="text-xs sm:text-sm text-text-secondary">
+                Professional Resume &amp; CV Studio &middot; Your Career. Your Story. Your Format.
+              </p>
+            </div>
+
+            {/* Footer Links */}
+            <nav
+              aria-label="Footer Navigation"
+              className="grid grid-cols-2 sm:flex sm:flex-wrap items-center justify-center gap-x-6 gap-y-2.5 text-sm font-medium text-text-secondary w-full max-w-xs sm:w-auto sm:max-w-none text-center"
+            >
+              <Link to="/resume-maker" className="py-1 hover:text-foreground transition-colors">
+                Builder
+              </Link>
+              <Link to="/about" className="py-1 hover:text-foreground transition-colors">
+                About
+              </Link>
+              <a
+                href="https://afif.systemsage.tech/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="py-1 hover:text-foreground transition-colors"
+              >
+                Website
+              </a>
+              <a
+                href="https://github.com/Afif718"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="py-1 hover:text-foreground transition-colors"
+              >
+                GitHub
+              </a>
+            </nav>
           </div>
-          <div className="flex flex-wrap items-center gap-5">
-            <Link to="/resume-maker" className="hover:text-foreground transition-colors">
-              Builder
-            </Link>
-            <Link to="/about" className="hover:text-foreground transition-colors">
-              About
-            </Link>
-            <a
-              href="https://afif.systemsage.tech/"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="hover:text-foreground transition-colors"
-            >
-              M. H. A. Afif&apos;s Portfolio | SystemSage
-            </a>
-            <a
-              href="https://github.com/Afif718"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="hover:text-foreground transition-colors"
-            >
-              GitHub
-            </a>
+
+          <div className="mt-6 pt-5 border-t border-border/70 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-text-light text-center sm:text-left">
+            <p>100% private client-side resume builder &mdash; zero sign-up, zero tracking.</p>
+            <p>
+              Built by{' '}
+              <Link to="/about" className="text-text-secondary hover:text-foreground font-medium transition-colors">
+                M. H. A. Afif
+              </Link>{' '}
+              &middot; MIT License
+            </p>
           </div>
         </div>
       </footer>
