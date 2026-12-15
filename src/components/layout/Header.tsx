@@ -2,6 +2,7 @@ import React from 'react';
 import { Button } from '../ui/button';
 import { FileText, Info, Github, PenTool } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
+import { prefetchStudio } from '../../utils/prefetchStudio';
 
 export const Header: React.FC = () => {
   const location = useLocation();
@@ -29,6 +30,8 @@ export const Header: React.FC = () => {
               asChild
               variant={location.pathname === '/resume-maker' ? 'secondary' : 'ghost'}
               size="sm"
+              onMouseEnter={prefetchStudio}
+              onTouchStart={prefetchStudio}
             >
               <Link to="/resume-maker" className="flex items-center gap-1.5">
                 <PenTool className="w-4 h-4" />

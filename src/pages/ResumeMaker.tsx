@@ -202,7 +202,7 @@ const ResumeContent: React.FC = () => {
         <div
           role="status"
           aria-live="polite"
-          className="fixed inset-x-4 bottom-4 sm:inset-x-auto sm:bottom-5 sm:left-1/2 sm:-translate-x-1/2 z-[60] sm:w-full sm:max-w-md rounded-xl border border-slate-700/80 bg-slate-900/95 text-slate-50 backdrop-blur-md shadow-2xl px-4 py-3 flex items-start gap-3 animate-in fade-in slide-in-from-bottom-3 duration-200"
+          className="fixed inset-x-4 bottom-4 sm:inset-x-auto sm:bottom-5 sm:left-1/2 sm:-translate-x-1/2 z-[60] sm:w-full sm:max-w-md rounded-xl border border-slate-700 bg-slate-900 text-slate-50 shadow-xl px-4 py-3 flex items-start gap-3 animate-in fade-in slide-in-from-bottom-3 duration-200"
         >
           <div className="w-8 h-8 rounded-lg bg-sky-500/20 text-sky-300 flex items-center justify-center flex-shrink-0 mt-0.5">
             <Sparkles className="w-4 h-4" />

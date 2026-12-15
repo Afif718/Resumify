@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowRight,
@@ -27,6 +27,7 @@ import {
 } from '../components/ui/accordion';
 import { TEMPLATE_CONFIGS, TemplateType } from '../types/resume';
 import { useDocumentMeta } from '../hooks/useDocumentMeta';
+import { prefetchStudio } from '../utils/prefetchStudio';
 
 const LandingTemplateThumb: React.FC<{ id: TemplateType; colors: string[] }> = ({
   id,
@@ -114,6 +115,19 @@ const Index = () => {
     'Resumify — Completely Free Resume Maker & CV Studio',
     "Your Career. Your Story. Your Format. Resumify is a completely free resume maker and CV studio with 7 ATS-friendly templates including Executive Navy Sidebar, Forest Banner Sidebar, Jake's Tech Classic, and Harvard Classic, with direct selectable-text vector PDF downloads."
   );
+
+  useEffect(() => {
+    const win = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (typeof win.requestIdleCallback === 'function') {
+      const id = win.requestIdleCallback(() => prefetchStudio(), { timeout: 2000 });
+      return () => win.cancelIdleCallback?.(id);
+    }
+    const timer = window.setTimeout(() => prefetchStudio(), 1500);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   const features = [
     {
@@ -214,7 +228,13 @@ const Index = () => {
               </p>
 
               <div className="flex flex-col sm:flex-row gap-3.5 justify-center mb-10">
-                <Button asChild size="lg" className="gap-2 text-base px-7 h-12 shadow-md resume-hover">
+                <Button
+                  asChild
+                  size="lg"
+                  className="gap-2 text-base px-7 h-12 shadow-md resume-hover"
+                  onMouseEnter={prefetchStudio}
+                  onTouchStart={prefetchStudio}
+                >
                   <Link to="/resume-maker">
                     Start Building Free
                     <ArrowRight className="w-4 h-4" />
@@ -261,7 +281,10 @@ const Index = () => {
         </section>
 
         {/* Template Gallery Showcase */}
-        <section id="templates" className="container mx-auto px-4 py-14 sm:py-20 max-w-6xl">
+        <section
+          id="templates"
+          className="container mx-auto px-4 py-14 sm:py-20 max-w-6xl [content-visibility:auto] [contain-intrinsic-size:1px_720px]"
+        >
           <div className="text-center max-w-2xl mx-auto mb-10 sm:mb-12">
             <Badge variant="secondary" className="mb-3">
               7 Curated Layouts
@@ -310,7 +333,7 @@ const Index = () => {
         </section>
 
         {/* Core Features Grid */}
-        <section className="border-y border-border bg-card/60 py-14 sm:py-20">
+        <section className="border-y border-border bg-card/60 py-14 sm:py-20 [content-visibility:auto] [contain-intrinsic-size:1px_560px]">
           <div className="container mx-auto px-4 max-w-6xl">
             <div className="text-center max-w-2xl mx-auto mb-10 sm:mb-12">
               <h2 className="text-3xl sm:text-4xl font-bold mb-3">
@@ -347,7 +370,7 @@ const Index = () => {
         </section>
 
         {/* How It Works */}
-        <section className="container mx-auto px-4 py-14 sm:py-20 max-w-5xl">
+        <section className="container mx-auto px-4 py-14 sm:py-20 max-w-5xl [content-visibility:auto] [contain-intrinsic-size:1px_400px]">
           <div className="text-center mb-10">
             <h2 className="text-3xl sm:text-4xl font-bold mb-3">Ready in Three Simple Steps</h2>
             <p className="text-text-secondary">From blank page to job-ready PDF in under 5 minutes.</p>
@@ -385,7 +408,10 @@ const Index = () => {
         </section>
 
         {/* FAQ */}
-        <section id="faq" className="border-t border-border bg-surface-secondary/50 py-14 sm:py-16">
+        <section
+          id="faq"
+          className="border-t border-border bg-surface-secondary/50 py-14 sm:py-16 [content-visibility:auto] [contain-intrinsic-size:1px_640px]"
+        >
           <div className="container mx-auto px-4 max-w-4xl">
             <div className="text-center mb-8">
               <h2 className="text-2xl sm:text-3xl font-bold mb-2">
