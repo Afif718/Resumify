@@ -111,8 +111,8 @@ const LandingTemplateThumb: React.FC<{ id: TemplateType; colors: string[] }> = (
 
 const Index = () => {
   useDocumentMeta(
-    'Resumify — Professional Resume & CV Studio',
-    "Your Career. Your Story. Your Format. Build professional, ATS-friendly resumes and CVs in minutes with Resumify. Choose from 7 templates including Executive Navy Sidebar, Forest Banner Sidebar, Jake's Tech Classic, and Harvard Classic, and download selectable-text vector PDFs directly."
+    'Resumify — Completely Free Resume Maker & CV Studio',
+    "Your Career. Your Story. Your Format. Resumify is a completely free resume maker and CV studio with 7 ATS-friendly templates including Executive Navy Sidebar, Forest Banner Sidebar, Jake's Tech Classic, and Harvard Classic, with direct selectable-text vector PDF downloads."
   );
 
   const features = [
@@ -186,8 +186,8 @@ const Index = () => {
       a: 'Use US Letter (8.5" × 11") when applying in the United States or Canada, and A4 (210mm × 297mm) for the UK, Europe, Asia, Australia, and most international applications. You can switch formats anytime in the Page & Order tab.',
     },
     {
-      q: 'Is Resumify completely free and private?',
-      a: 'Yes—100% free with no sign-up, no watermarks, and no paywalls. Everything runs locally in your browser; your personal details and profile photo are never uploaded to any external server.',
+      q: 'Is Resumify a completely free resume maker with no hidden paywalls?',
+      a: 'Yes—Resumify is a completely free resume maker with no sign-up, no watermarks, and no paywalls on PDF exports. Everything runs locally in your browser; your personal details and profile photo are never uploaded to any external server.',
     },
   ];
 
@@ -210,7 +210,7 @@ const Index = () => {
               </h1>
 
               <p className="text-base sm:text-xl text-text-secondary leading-relaxed mb-8">
-                Build an ATS-ready resume or CV in minutes with Resumify—choose from 7 modern and classic templates, customize typography and colors, and download crisp selectable-text vector PDFs free with zero sign-up.
+                Resumify is a completely free resume maker and CV studio. Build an ATS-ready resume in minutes with 7 modern and classic templates, custom typography, and direct selectable-text vector PDF downloads—with zero sign-up.
               </p>
 
               <div className="flex flex-col sm:flex-row gap-3.5 justify-center mb-10">
@@ -485,7 +485,7 @@ const Index = () => {
           </div>
 
           <div className="mt-6 pt-5 border-t border-border/70 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-text-light text-center sm:text-left">
-            <p>100% private client-side resume builder &mdash; zero sign-up, zero tracking.</p>
+            <p>100% private, completely free resume maker &mdash; zero sign-up, zero paywalls, zero tracking.</p>
             <p>
               Built by{' '}
               <Link to="/about" className="text-text-secondary hover:text-foreground font-medium transition-colors">

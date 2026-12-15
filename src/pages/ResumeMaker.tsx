@@ -44,8 +44,8 @@ import { useDocumentMeta } from '../hooks/useDocumentMeta';
 
 const ResumeContent: React.FC = () => {
   useDocumentMeta(
-    'Studio — Resumify | Professional Resume & CV Studio',
-    'Your Career. Your Story. Your Format. Build and customize your ATS-friendly resume or CV with 7 templates, live preview, and direct selectable-text vector PDF download.'
+    'Studio — Resumify | Completely Free Resume Maker',
+    "Your Career. Your Story. Your Format. Use Resumify's completely free resume maker to build and customize your ATS-friendly resume or CV with 7 templates, live preview, and direct selectable-text vector PDF download."
   );
   const [searchParams, setSearchParams] = useSearchParams();
   const [mobileView, setMobileView] = useState<'edit' | 'preview'>('edit');

@@ -1,7 +1,7 @@
 # Resumify — Professional Resume & CV Studio
 
 > **Your Career. Your Story. Your Format.**  
-> **A free, open-source, privacy-first ATS resume builder and selectable-text vector PDF CV studio built with React, TypeScript, Vite, Tailwind CSS, and `@react-pdf/renderer`.**
+> **A completely free resume maker and open-source, privacy-first ATS CV studio with direct selectable-text vector PDF downloads—built with React, TypeScript, Vite, Tailwind CSS, and `@react-pdf/renderer`.**
 
 [![React](https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=black)](https://react.dev/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
@@ -40,7 +40,7 @@
 
 Many online CV and resume makers lock PDF exports behind subscriptions, require account creation, or rely on browser print screenshots (`html2canvas` / rasterized images) that break **Applicant Tracking Systems (ATS)** such as Workday, Greenhouse, Lever, and Taleo.
 
-**Resumify is engineered to eliminate those barriers:**
+**Resumify is a completely free resume maker engineered to eliminate those barriers:**
 - Generates **true selectable-text vector PDFs** directly in your browser using `@react-pdf/renderer` and `file-saver`—with clickable URLs, crisp typography, and zero print-dialog popups.
 - Enforces **consistent top and bottom margins** across multi-page resumes so sections never clip awkwardly at page boundaries.
 - Stores drafts strictly inside your browser's `localStorage` with portable **JSON import and export** for effortless version control across job applications.
@@ -259,6 +259,8 @@ Resumify builds to a pure static bundle in `dist/` with client-side React Router
   Yes. Your current workspace auto-saves in `localStorage`, and clicking **Export** downloads a portable `.json` backup you can keep per role and restore anytime with **Import**.
 - **Why does the studio show a sample resume when I first open it?**  
   To let you test all 7 templates, colors, and typography immediately. As soon as you type into **Content**, the sample preview automatically disappears without adding sample entries to your real draft.
+- **Is Resumify really a completely free resume maker without watermarks or paywalls?**  
+  Yes. You can create, preview, customize, import/export JSON backups, and download unlimited selectable-text vector PDFs completely free without creating an account or paying to unlock templates.
 
 ---
 
