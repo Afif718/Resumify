@@ -202,7 +202,7 @@ const ResumeContent: React.FC = () => {
         <div
           role="status"
           aria-live="polite"
-          className="fixed top-20 left-1/2 -translate-x-1/2 z-[60] w-[calc(100%-2rem)] max-w-md rounded-xl border border-slate-700/80 bg-slate-900/95 text-slate-50 backdrop-blur-md shadow-2xl p-4 flex items-start gap-3 animate-in fade-in slide-in-from-top-3 duration-200"
+          className="fixed inset-x-4 bottom-4 sm:inset-x-auto sm:bottom-5 sm:left-1/2 sm:-translate-x-1/2 z-[60] sm:w-full sm:max-w-md rounded-xl border border-slate-700/80 bg-slate-900/95 text-slate-50 backdrop-blur-md shadow-2xl px-4 py-3 flex items-start gap-3 animate-in fade-in slide-in-from-bottom-3 duration-200"
         >
           <div className="w-8 h-8 rounded-lg bg-sky-500/20 text-sky-300 flex items-center justify-center flex-shrink-0 mt-0.5">
             <Sparkles className="w-4 h-4" />
@@ -210,14 +210,14 @@ const ResumeContent: React.FC = () => {
           <div className="flex-1 min-w-0">
             <p className="text-sm font-semibold text-white">Sample Resume Preview</p>
             <p className="text-xs text-slate-300 leading-relaxed mt-0.5">
-              A sample resume is currently shown in the preview so you can explore layouts right away. Enter your own details anytime to replace it.
+              A sample resume is shown in the preview so you can explore layouts right away. Enter your own details anytime to replace it.
             </p>
           </div>
           <button
             type="button"
             onClick={() => setShowSamplePopup(false)}
             aria-label="Dismiss notification"
-            className="text-slate-400 hover:text-white transition-colors p-0.5 rounded"
+            className="text-slate-400 hover:text-white transition-colors p-0.5 rounded flex-shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
@@ -284,14 +284,14 @@ const ResumeContent: React.FC = () => {
               mobileView === 'edit' ? 'flex' : 'hidden lg:flex'
             )}
           >
-            <div className="border-b border-border flex-shrink-0 overflow-x-auto bg-card">
-              <div className="grid grid-cols-4 min-w-[360px]">
+            <div className="border-b border-border flex-shrink-0 bg-card">
+              <div className="grid grid-cols-2 sm:grid-cols-4">
                 <Button
                   type="button"
                   variant={activePanel === 'templates' ? 'default' : 'ghost'}
                   size="sm"
                   onClick={() => setActivePanel('templates')}
-                  className="rounded-none border-r border-border px-2.5 sm:px-3 py-3 h-11 text-xs font-medium justify-center gap-1.5"
+                  className="rounded-none border-r border-b sm:border-b-0 border-border px-2.5 sm:px-3 py-3 h-11 text-xs font-medium justify-center gap-1.5"
                 >
                   <LayoutGrid className="w-3.5 h-3.5 flex-shrink-0" />
                   <span>Templates</span>
@@ -307,7 +307,7 @@ const ResumeContent: React.FC = () => {
                   variant={activePanel === 'content' ? 'default' : 'ghost'}
                   size="sm"
                   onClick={() => setActivePanel('content')}
-                  className="rounded-none border-r border-border px-2.5 sm:px-3 py-3 h-11 text-xs font-medium justify-center gap-1.5"
+                  className="rounded-none sm:border-r border-b sm:border-b-0 border-border px-2.5 sm:px-3 py-3 h-11 text-xs font-medium justify-center gap-1.5"
                 >
                   <PenLine className="w-3.5 h-3.5 flex-shrink-0" />
                   <span>Content</span>
@@ -330,7 +330,7 @@ const ResumeContent: React.FC = () => {
                   className="rounded-none px-2.5 sm:px-3 py-3 h-11 text-xs font-medium justify-center gap-1.5"
                 >
                   <SlidersHorizontal className="w-3.5 h-3.5 flex-shrink-0" />
-                  <span className="truncate">Page &amp; Order</span>
+                  <span>Page &amp; Order</span>
                 </Button>
               </div>
             </div>
