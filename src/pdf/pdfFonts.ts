@@ -37,7 +37,25 @@ export function ensurePdfFontsRegistered() {
   if (registered) return;
   registered = true;
 
-  Font.registerHyphenationCallback((word) => [word]);
+  // Keep normal prose words intact; only break overly long URLs, emails,
+  // slash-lists, or unbroken tokens so narrow sidebars never overflow.
+  Font.registerHyphenationCallback((word) => {
+    if (!word) return [''];
+    if (word.length <= 18) return [word];
+
+    const tokens = word.split(/(?<=[/@_\-.])|(?=@)/g).filter(Boolean);
+    const result: string[] = [];
+    for (const token of tokens) {
+      if (token.length <= 24) {
+        result.push(token);
+      } else {
+        for (let i = 0; i < token.length; i += 18) {
+          result.push(token.slice(i, i + 18));
+        }
+      }
+    }
+    return result.length > 0 ? result : [word];
+  });
 
   Font.register({
     family: 'Inter',

@@ -13,7 +13,14 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '../ui/tabs';
 import { Button } from '../ui/button';
 import { useResume } from '../../contexts/ResumeContext';
 import { isResumeEmpty } from '../../utils/resumeHelpers';
-import { LayoutGrid, Sparkles, Upload } from 'lucide-react';
+import {
+  FileUp,
+  LayoutGrid,
+  Loader2,
+  PenLine,
+  ShieldCheck,
+  Sparkles,
+} from 'lucide-react';
 
 export type BuilderPanel = 'templates' | 'content' | 'design' | 'layout';
 
@@ -21,18 +28,50 @@ interface ResumeFormProps {
   activePanel: BuilderPanel;
   onNavigatePanel?: (panel: BuilderPanel) => void;
   onLoadSample?: () => void;
-  onImportJSON?: () => void;
+  onUploadClick?: () => void;
+  onUploadFile?: (file: File) => void;
+  isParsingUpload?: boolean;
 }
 
 export const ResumeForm: React.FC<ResumeFormProps> = ({
   activePanel,
   onNavigatePanel,
   onLoadSample,
-  onImportJSON,
+  onUploadClick,
+  onUploadFile,
+  isParsingUpload = false,
 }) => {
   const [activeTab, setActiveTab] = useState('personal');
+  const [startCardDismissed, setStartCardDismissed] = useState(false);
+  const [isDraggingOver, setIsDraggingOver] = useState(false);
   const { state } = useResume();
   const isResumeBlank = isResumeEmpty(state.resumeData);
+
+  const handleStartBlank = () => {
+    setStartCardDismissed(true);
+    setActiveTab('personal');
+    window.setTimeout(() => {
+      document.getElementById('fullName')?.focus();
+    }, 50);
+  };
+
+  const handleDragOver = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    if (!isDraggingOver) setIsDraggingOver(true);
+  };
+
+  const handleDragLeave = () => {
+    setIsDraggingOver(false);
+  };
+
+  const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    setIsDraggingOver(false);
+    const file = e.dataTransfer.files?.[0];
+    if (file && onUploadFile) {
+      onUploadFile(file);
+    }
+  };
 
   if (activePanel === 'templates') {
     return (
@@ -66,21 +105,73 @@ export const ResumeForm: React.FC<ResumeFormProps> = ({
         </div>
 
         <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5">
-          {isResumeBlank && (
-            <div className="rounded-xl border border-primary/25 bg-primary/5 p-3.5 sm:p-4 flex flex-col gap-2.5">
+          {isResumeBlank && !startCardDismissed && (
+            <div className="rounded-xl border border-primary/25 bg-primary/5 p-4 flex flex-col gap-3">
               <div>
-                <p className="text-sm font-semibold text-foreground">Quick Start</p>
-                <p className="text-xs text-muted-foreground">
-                  Start typing below, pick one of 7 resume templates first, or load sample content to see the live layout immediately.
+                <p className="text-sm font-semibold text-foreground">
+                  How would you like to start?
+                </p>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  Upload an existing resume to auto-fill your fields locally (no AI), or start blank right below.
                 </p>
               </div>
-              <div className="flex flex-wrap gap-2">
+
+              {onUploadClick && (
+                <div
+                  onDragOver={handleDragOver}
+                  onDragLeave={handleDragLeave}
+                  onDrop={handleDrop}
+                  onClick={() => !isParsingUpload && onUploadClick()}
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(e) => {
+                    if ((e.key === 'Enter' || e.key === ' ') && !isParsingUpload) {
+                      e.preventDefault();
+                      onUploadClick();
+                    }
+                  }}
+                  className={`rounded-lg border-2 border-dashed p-3.5 text-center cursor-pointer transition-colors bg-background/90 ${
+                    isDraggingOver
+                      ? 'border-primary bg-primary/10'
+                      : 'border-primary/35 hover:border-primary/70'
+                  }`}
+                >
+                  <div className="flex flex-col items-center gap-1.5">
+                    {isParsingUpload ? (
+                      <Loader2 className="w-5 h-5 text-primary animate-spin" />
+                    ) : (
+                      <FileUp className="w-5 h-5 text-primary" />
+                    )}
+                    <p className="text-xs sm:text-sm font-medium text-foreground">
+                      {isParsingUpload
+                        ? 'Reading resume locally...'
+                        : 'Upload Existing Resume (PDF, TXT, JSON)'}
+                    </p>
+                    <p className="text-[11px] text-muted-foreground flex items-center gap-1">
+                      <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 flex-shrink-0" />
+                      <span>Best-effort non-AI parsing &middot; 100% private in browser</span>
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="default"
+                  className="h-8 text-xs gap-1.5"
+                  onClick={handleStartBlank}
+                >
+                  <PenLine className="w-3.5 h-3.5" />
+                  Start Blank
+                </Button>
                 {onNavigatePanel && (
                   <Button
                     type="button"
                     size="sm"
-                    variant="secondary"
-                    className="h-8 text-xs gap-1.5"
+                    variant="outline"
+                    className="h-8 text-xs gap-1.5 bg-background"
                     onClick={() => onNavigatePanel('templates')}
                   >
                     <LayoutGrid className="w-3.5 h-3.5" />
@@ -91,24 +182,12 @@ export const ResumeForm: React.FC<ResumeFormProps> = ({
                   <Button
                     type="button"
                     size="sm"
-                    variant="outline"
-                    className="h-8 text-xs gap-1.5 bg-background"
+                    variant="ghost"
+                    className="h-8 text-xs gap-1.5"
                     onClick={onLoadSample}
                   >
                     <Sparkles className="w-3.5 h-3.5" />
-                    Load Sample Resume
-                  </Button>
-                )}
-                {onImportJSON && (
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    className="h-8 text-xs gap-1.5 bg-background"
-                    onClick={onImportJSON}
-                  >
-                    <Upload className="w-3.5 h-3.5" />
-                    Import JSON
+                    Use Sample
                   </Button>
                 )}
               </div>

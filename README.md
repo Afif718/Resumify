@@ -53,6 +53,7 @@ Many online CV and resume makers lock PDF exports behind subscriptions, require 
 |---|---|---|
 | **PDF Output Type** | **True Selectable-Text Vector PDF** | Often rasterized image PDFs or print-dialog only |
 | **Account / Sign-Up** | **None required** | Mandatory email sign-up before download |
+| **Existing Resume Import** | **Local Zero-AI Upload (`.pdf`, `.txt`, `.md`, `.json`)** | Manual re-typing or cloud AI upload |
 | **Paywalls & Watermarks** | **100% Free (PolyForm Noncommercial 1.0.0)** | Blurred previews or paid "Export PDF" gates |
 | **ATS Parsing Safety** | Selectable text layers & classic single-column layouts | Table-heavy or flattened PDFs that scramble parsers |
 | **Privacy & Data Storage** | **100% Client-Side (`localStorage` + JSON)** | Uploaded to external servers & third-party trackers |
@@ -64,24 +65,26 @@ Many online CV and resume makers lock PDF exports behind subscriptions, require 
 ## Key Features
 
 - **7 Recruiter-Tested Resume & CV Templates** — Includes modern full-bleed sidebar layouts (`Executive Navy Sidebar`, `Forest Banner Sidebar`) and classic ATS single-column templates (`Jake's Tech Classic`, `Harvard Classic`, `Executive Minimal`, `Corporate Standard`, `Modern Editorial`).
+- **Upload Existing Resume (Zero AI, 100% Local)** — Already have a resume? Upload a `.pdf`, `.txt`, `.md`, or `.json` file (up to 10 MB) from the home page or studio toolbar. Resumify extracts contact details, summary, experience, education, projects, skills, and extra sections locally via `pdfjs-dist` and shows a **Review Extracted Resume** summary before applying—with zero external API calls.
 - **Direct Vector PDF Export** — Click **Download PDF** once to download `<Your_Name>_Resume.pdf` straight to your device with crisp vector graphics, clickable portfolio/LinkedIn/GitHub links, and selectable text.
 - **Intuitive 4-Tab Studio Interface** — Organized into **Templates (7)**, **Content**, **Design**, and **Page & Order** tabs for fast navigation without hidden menus.
 - **Default Sample Preview & Onboarding** — Opening `/resume-maker` with an empty draft previews a realistic sample resume (`Sample preview` badge + 10-second high-contrast informational notice) so you can inspect every layout immediately while editor fields stay clean until you start typing.
 - **Self-Hosted Executive Fonts (`@fontsource`)** — Bundles `Inter`, `EB Garamond`, `Lato`, `Source Sans 3`, and `Roboto` locally so screen previews and exported PDFs match without relying on external CDNs.
-- **US Letter & A4 + Multi-Page Support** — Automatic page-count tracking, visual page-break markers in Live Preview, and consistent multi-page padding in the generated PDF.
+- **US Letter & A4 + Reliable Multi-Page Flow** — Automatic page-count tracking, visual page-break markers in Live Preview, anti-orphan heading/item pagination, and collision-free margins across every page.
 - **Responsive Mobile & Desktop Workspace** — Side-by-side Studio + Live Preview on desktop (`lg:12`-column grid) and a clean **Editor / Preview** switcher on mobile, with stable `ResizeObserver` zoom scaling down to `320px` viewports.
 - **Deep-Link Template URLs** — Link directly to any layout from the home showcase via `/resume-maker?template=<template-id>`.
-- **Portable JSON Backup & Restore** — Export clean JSON snapshots (`Export`) and restore them anytime (`Import`) with schema normalization and validation.
+- **Portable JSON Backup & Restore** — Export clean JSON snapshots (`Export`) and restore them anytime via **Upload Resume** with schema normalization and validation.
 
 ---
 
 ## Studio Workflow & UX
 
-1. **Templates (`Templates 7`)** — Preview thumbnails and switch layouts anytime without losing your entered data. Clicking the active-template pill in the **Live Preview** header jumps straight back to **Templates**.
-2. **Content** — Split into four clear sub-tabs: **Personal** (contact details, links, optional portrait upload, summary), **Work & Projects**, **Education & Skills** (simple tags or grouped categories), and **Extra Sections** (certifications, languages, awards, publications, or custom blocks). Blank drafts also surface a **Quick Start** banner (**Browse 7 Templates**, **Load Sample Resume**, **Import JSON**).
-3. **Design** — Pick curated color palettes or custom hex colors (Primary, Secondary, Accent, Text, Background), font family, and typography scale (`small` / `medium` / `large`).
-4. **Page & Order** — Toggle between **US Letter** and **A4**, show/hide sections, and reorder resume sections.
-5. **Live Preview & Toolbar** — Includes an **`Auto-saved`** badge, `Fit` / `+` / `-` zoom controls, page counter, **Sample**, **Reset** (with confirmation dialog), **Import**, **Export**, and **Download PDF**.
+1. **Upload or Start Blank** — Start directly from the landing page by clicking **Upload Existing Resume** (or drag and drop a `.pdf`, `.txt`, `.md`, or `.json` file into the **Quick Start** banner in **Content**), load sample data in one click, or begin typing immediately.
+2. **Templates (`Templates 7`)** — Preview thumbnails and switch layouts anytime without losing your entered data. Clicking the active-template pill in the **Live Preview** header jumps straight back to **Templates**.
+3. **Content** — Split into four clear sub-tabs: **Personal** (contact details, links, optional portrait upload, summary), **Work & Projects**, **Education & Skills** (simple tags or grouped categories), and **Extra Sections** (certifications, languages, awards, publications, or custom blocks).
+4. **Design** — Pick curated color palettes or custom hex colors (Primary, Secondary, Accent, Text, Background), font family, and typography scale (`small` / `medium` / `large`).
+5. **Page & Order** — Toggle between **US Letter** and **A4**, show/hide sections, and reorder resume sections.
+6. **Live Preview & Toolbar** — Includes an **`Auto-saved`** badge, `Fit` / `+` / `-` zoom controls, page counter, **Sample**, **Reset** (with confirmation dialog), **Upload Resume**, **Export**, and **Download PDF**.
 
 ---
 
@@ -107,7 +110,8 @@ Resumify separates preview styling from vector PDF generation so both outputs st
 
 - **Client-Side PDF Generation (`src/pdf/`)**: Built with `@react-pdf/renderer` (`ResumePDFDocument.tsx`, `pdfFonts.ts`, `pdfIcons.tsx`, `pdfExport.ts`). Loaded dynamically on click so the main bundle stays lean until PDF export is requested.
 - **Bundled WOFF/WOFF2 Fonts**: All five typography families (`Inter`, `EB Garamond`, `Lato`, `Source Sans 3`, `Roboto`) are packaged locally via `@fontsource/*` packages, ensuring consistent metrics between browser preview and PDF output.
-- **Clean Multi-Page Flow**: Full-bleed sidebars preserve a fixed background band across pages while flowable content blocks observe clean top/bottom page padding.
+- **Collision-Free Wrapping & Hyphenation**: Left title/institution/degree rows constrain flex width (`minWidth: 0`) against right-aligned dates, sidebar contact fields wrap safely, and a custom hyphenation callback breaks only long unbroken URLs/emails/slash-lists (`> 18` chars) while keeping normal prose words intact.
+- **Clean Multi-Page Flow**: Full-bleed sidebars preserve a fixed background band across pages, starter units pair each section heading with its first header/bullet to prevent orphaned headings, and trailing section margins collapse automatically so 1-page resumes never emit empty trailing pages.
 
 ---
 
@@ -128,7 +132,7 @@ Resumify is tuned for fast **First Contentful Paint (FCP)** and responsive **Int
 ## Privacy & Security
 
 - **100% Local Processing**: No accounts, no backend database, no third-party tracking scripts. All resume edits and `localStorage` (`resumify_resume_data_v1`) drafts stay strictly in the user's browser.
-- **Validated Uploads & Backups**: Profile photos validate MIME type (`image/png`, `image/jpeg`, `image/webp`) and file size (`<= 2 MB`). JSON imports undergo normalization and sanitization to strip unsafe prototype keys.
+- **Validated Uploads & Backups**: Profile photos validate MIME type (`image/png`, `image/jpeg`, `image/webp`) and file size (`<= 2 MB`). Uploaded resumes (`.pdf`, `.txt`, `.md`, `.json`, `<= 10 MB`) are parsed completely offline via `pdfjs-dist` and deterministic heuristics without sending files to any server or AI provider, and JSON backups undergo normalization and sanitization to strip unsafe prototype keys.
 - **Safe External Link Handling**: Portfolio, LinkedIn, and GitHub URLs are validated against allowed protocols (`http:`, `https:`, `mailto:`) before rendering links in HTML previews or exported PDFs.
 
 ---
@@ -141,6 +145,7 @@ Resumify is tuned for fast **First Contentful Paint (FCP)** and responsive **Int
 | **Build Tooling** | Vite 5 (`@vitejs/plugin-react-swc`), ESLint 9, TypeScript compiler |
 | **UI & Styling** | Tailwind CSS 3, shadcn/ui, Radix UI primitives (`Accordion`, `AlertDialog`, `Tabs`, `Toast`, etc.), Lucide React |
 | **PDF & File Export** | `@react-pdf/renderer`, `file-saver` |
+| **Client-Side Resume Parsing** | `pdfjs-dist` (local PDF text/layout extraction without AI) |
 | **Typography** | `@fontsource/inter`, `@fontsource/eb-garamond`, `@fontsource/lato`, `@fontsource/source-sans-3`, `@fontsource/roboto` |
 | **SEO & Metadata** | OpenGraph tags, Twitter Cards, Schema.org JSON-LD (`SoftwareApplication`), `robots.txt`, `sitemap.xml`, route meta hook |
 
@@ -159,7 +164,8 @@ Resumify/
 │   │   └── afif-profile.jpg           # Developer portrait for the About page
 │   ├── components/
 │   │   ├── form/
-│   │   │   ├── ResumeForm.tsx         # 4-tab Studio workspace + Quick Start banner
+│   │   │   ├── ResumeForm.tsx         # 4-tab Studio workspace + Quick Start upload banner
+│   │   │   ├── ResumeParseReviewDialog.tsx # Review dialog for locally parsed PDF/TXT/JSON uploads
 │   │   │   └── sections/              # PersonalInfo, Summary, Experience, Education,
 │   │   │                              # Projects, Skills, CustomSections, TemplateSelector,
 │   │   │                              # ColorCustomizer, SectionManager
@@ -188,8 +194,10 @@ Resumify/
 │   ├── types/
 │   │   └── resume.ts                  # ResumeData types, TEMPLATE_CONFIGS, defaults
 │   ├── utils/
+│   │   ├── pdfTextExtractor.ts        # Client-side pdfjs-dist text & line coordinate extraction
 │   │   ├── resumeHelpers.ts           # Dates, bullet parsing, URL validation, sample fallback
 │   │   ├── resumeImportExport.ts      # JSON export & sanitized import parser
+│   │   ├── resumeParser.ts            # Deterministic zero-AI resume parser (PDF/TXT/MD/JSON)
 │   │   ├── sampleResume.ts            # Realistic sample developer resume dataset
 │   │   └── studioFonts.ts             # Asynchronous Latin studio font loader
 │   ├── App.tsx                        # Lazy route router & Toast/Tooltip providers
@@ -255,8 +263,10 @@ Resumify builds to a pure static bundle in `dist/` with client-side React Router
   Yes. Every PDF uses genuine selectable vector text rather than a flat raster image, allowing ATS parsers to read headings, dates, bullets, and links cleanly. Single-column formats (`Jake's Tech Classic`, `Harvard Classic`, `Executive Minimal`, `Corporate Standard`) offer the broadest parse compatibility.
 - **Should I choose US Letter or A4?**  
   Choose **US Letter** for applications in the US and Canada, and **A4** for the UK, Europe, Asia, Australia, and most international applications under **Page & Order**.
+- **Can I upload my existing resume without typing everything again?**  
+  Yes. Click **Upload Existing Resume** on the home page (or **Upload Resume** inside the Studio) to select a `.pdf`, `.txt`, `.md`, or `.json` file up to 10 MB. Resumify extracts your contact info, summary, experience, education, projects, skills, and custom sections 100% locally without AI and lets you review detected fields before applying them.
 - **Can I save multiple tailored resumes?**  
-  Yes. Your current workspace auto-saves in `localStorage`, and clicking **Export** downloads a portable `.json` backup you can keep per role and restore anytime with **Import**.
+  Yes. Your current workspace auto-saves in `localStorage`, and clicking **Export** downloads a portable `.json` backup you can keep per role and restore anytime via **Upload Resume**.
 - **Why does the studio show a sample resume when I first open it?**  
   To let you test all 7 templates, colors, and typography immediately. As soon as you type into **Content**, the sample preview automatically disappears without adding sample entries to your real draft.
 - **Is Resumify really a completely free resume maker without watermarks or paywalls?**  

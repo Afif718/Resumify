@@ -1,13 +1,15 @@
-import React, { useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import React, { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   ArrowRight,
   CheckCircle2,
   Download,
   FileJson,
   FileText,
+  FileUp,
   Github,
   Layers,
+  Loader2,
   Lock,
   Palette,
   ShieldCheck,
@@ -26,8 +28,31 @@ import {
   AccordionTrigger,
 } from '../components/ui/accordion';
 import { TEMPLATE_CONFIGS, TemplateType } from '../types/resume';
+import type { ResumeData } from '../types/resume';
+
+const ResumeParseReviewDialog = lazy(() =>
+  import('../components/form/ResumeParseReviewDialog').then((m) => ({
+    default: m.ResumeParseReviewDialog,
+  }))
+);
 import { useDocumentMeta } from '../hooks/useDocumentMeta';
+import { useToast } from '../components/ui/use-toast';
 import { prefetchStudio } from '../utils/prefetchStudio';
+import { isResumeEmpty, normalizeResumeData } from '../utils/resumeHelpers';
+import type { ParsedResumeOutcome } from '../utils/resumeParser';
+
+const STORAGE_KEY = 'resumify_resume_data_v1';
+
+function readSavedResumeState(): { data: ResumeData | undefined; nonEmpty: boolean } {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return { data: undefined, nonEmpty: false };
+    const normalized = normalizeResumeData(JSON.parse(raw) as Partial<ResumeData>);
+    return { data: normalized, nonEmpty: !isResumeEmpty(normalized) };
+  } catch {
+    return { data: undefined, nonEmpty: false };
+  }
+}
 
 const LandingTemplateThumb: React.FC<{ id: TemplateType; colors: string[] }> = ({
   id,
@@ -115,6 +140,67 @@ const Index = () => {
     'Resumify — Completely Free Resume Maker & CV Studio',
     "Your Career. Your Story. Your Format. Resumify is a completely free resume maker and CV studio with 7 ATS-friendly templates including Executive Navy Sidebar, Forest Banner Sidebar, Jake's Tech Classic, and Harvard Classic, with direct selectable-text vector PDF downloads."
   );
+
+  const navigate = useNavigate();
+  const { toast } = useToast();
+  const uploadInputRef = useRef<HTMLInputElement>(null);
+  const [isParsingUpload, setIsParsingUpload] = useState(false);
+  const [pendingOutcome, setPendingOutcome] = useState<ParsedResumeOutcome | null>(null);
+  const [hasExistingDraft, setHasExistingDraft] = useState(false);
+
+  const handleUploadTrigger = () => {
+    prefetchStudio();
+    uploadInputRef.current?.click();
+  };
+
+  const handleUploadFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file || isParsingUpload) return;
+
+    setIsParsingUpload(true);
+    try {
+      const saved = readSavedResumeState();
+      const { parseResumeFile } = await import('../utils/resumeParser');
+      const outcome = await parseResumeFile(file, saved.data);
+
+      if (outcome.stats.sourceType === 'json') {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(normalizeResumeData(outcome.resumeData)));
+        navigate('/resume-maker', { state: { fromHomeUpload: true } });
+        return;
+      }
+
+      setHasExistingDraft(saved.nonEmpty);
+      setPendingOutcome(outcome);
+    } catch (error) {
+      toast({
+        title: 'Resume Upload Failed',
+        description:
+          error instanceof Error
+            ? error.message
+            : 'Could not read this file. Please try a text-based PDF, TXT, or JSON resume.',
+        variant: 'destructive',
+      });
+    } finally {
+      setIsParsingUpload(false);
+      if (uploadInputRef.current) {
+        uploadInputRef.current.value = '';
+      }
+    }
+  };
+
+  const handleApplyParsedHomeResume = () => {
+    if (!pendingOutcome) return;
+    try {
+      localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify(normalizeResumeData(pendingOutcome.resumeData))
+      );
+    } catch {
+      // Ignore storage quota issues and still continue to studio
+    }
+    setPendingOutcome(null);
+    navigate('/resume-maker', { state: { fromHomeUpload: true } });
+  };
 
   useEffect(() => {
     const win = window as Window & {
@@ -227,7 +313,7 @@ const Index = () => {
                 Resumify is a completely free resume maker and CV studio. Build an ATS-ready resume in minutes with 7 modern and classic templates, custom typography, and direct selectable-text vector PDF downloads—with zero sign-up.
               </p>
 
-              <div className="flex flex-col sm:flex-row gap-3.5 justify-center mb-10">
+              <div className="flex flex-col sm:flex-row flex-wrap gap-3 justify-center mb-4">
                 <Button
                   asChild
                   size="lg"
@@ -240,23 +326,52 @@ const Index = () => {
                     <ArrowRight className="w-4 h-4" />
                   </Link>
                 </Button>
-                <Button asChild variant="outline" size="lg" className="gap-2 text-base px-6 h-12 resume-hover">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="lg"
+                  onClick={handleUploadTrigger}
+                  disabled={isParsingUpload}
+                  onMouseEnter={prefetchStudio}
+                  className="gap-2 text-base px-6 h-12 border-primary/40 text-primary hover:bg-primary/5 hover:text-primary bg-card shadow-sm resume-hover"
+                >
+                  {isParsingUpload ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <FileUp className="w-4 h-4" />
+                  )}
+                  {isParsingUpload ? 'Reading Resume...' : 'Upload Existing Resume'}
+                </Button>
+                <Button asChild variant="ghost" size="lg" className="gap-2 text-base px-5 h-12">
                   <a href="#templates">
                     <Palette className="w-4 h-4" />
                     Browse 7 Templates
                   </a>
                 </Button>
-                <Button asChild variant="ghost" size="lg" className="gap-2 text-base px-5 h-12">
-                  <a
-                    href="https://github.com/Afif718"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    <Github className="w-4 h-4" />
-                    GitHub
-                  </a>
-                </Button>
               </div>
+
+              <p className="text-xs sm:text-sm text-muted-foreground mb-8">
+                Already have a PDF, TXT, or JSON resume? Upload it to auto-fill fields locally (zero AI) &mdash; or start blank in seconds.
+              </p>
+
+              <input
+                type="file"
+                ref={uploadInputRef}
+                onChange={handleUploadFileChange}
+                accept=".pdf,.txt,.md,.json,application/pdf,text/plain,text/markdown,application/json"
+                className="hidden"
+              />
+
+              {pendingOutcome && (
+                <Suspense fallback={null}>
+                  <ResumeParseReviewDialog
+                    outcome={pendingOutcome}
+                    hasExistingContent={hasExistingDraft}
+                    onCancel={() => setPendingOutcome(null)}
+                    onConfirm={handleApplyParsedHomeResume}
+                  />
+                </Suspense>
+              )}
 
               <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs sm:text-sm text-text-secondary">
                 <span className="inline-flex items-center gap-1.5">
@@ -379,8 +494,8 @@ const Index = () => {
             {[
               {
                 step: '01',
-                title: 'Enter or Load Sample Data',
-                body: 'Fill in your experience, education, skills, and projects—or click Sample to test layouts immediately.',
+                title: 'Upload Existing Resume or Start Blank',
+                body: 'Upload your existing PDF, TXT, or JSON resume to auto-fill your details locally—or start blank or load sample data in one click.',
               },
               {
                 step: '02',
@@ -450,12 +565,25 @@ const Index = () => {
                   <p className="text-text-secondary mb-6 max-w-xl mx-auto">
                     No paywalls, no watermarks, and no account required. Start editing now and download your ATS-ready PDF in seconds.
                   </p>
-                  <Button asChild size="lg" className="gap-2 px-8 h-12 resume-hover">
-                    <Link to="/resume-maker">
-                      Launch Resume Builder
-                      <ArrowRight className="w-4 h-4" />
-                    </Link>
-                  </Button>
+                  <div className="flex flex-col sm:flex-row gap-3 justify-center">
+                    <Button asChild size="lg" className="gap-2 px-7 h-12 resume-hover">
+                      <Link to="/resume-maker">
+                        Launch Resume Builder
+                        <ArrowRight className="w-4 h-4" />
+                      </Link>
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="lg"
+                      onClick={handleUploadTrigger}
+                      disabled={isParsingUpload}
+                      className="gap-2 px-6 h-12 border-primary/40 text-primary hover:bg-primary/5 hover:text-primary resume-hover"
+                    >
+                      <FileUp className="w-4 h-4" />
+                      Upload Existing Resume
+                    </Button>
+                  </div>
                 </CardContent>
               </Card>
             </div>

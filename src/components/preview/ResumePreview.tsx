@@ -228,7 +228,14 @@ export const ResumePreview: React.FC<ResumePreviewProps> = memo(({
                 boxSizing: 'border-box',
               }}
             >
-              <div ref={contentMeasureRef} className="w-full flex-1 flex flex-col">
+              {isFullBleed && (
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute top-0 bottom-0 left-0 w-[34%]"
+                  style={{ backgroundColor: resumeData.colors.primary }}
+                />
+              )}
+              <div ref={contentMeasureRef} className="w-full flex-1 flex flex-col relative z-[1]">
                 {renderTemplate()}
               </div>
             </div>

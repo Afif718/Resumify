@@ -1,12 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { ResumeProvider, useResume } from '../contexts/ResumeContext';
 import { Header } from '../components/layout/Header';
 import { BuilderPanel, ResumeForm } from '../components/form/ResumeForm';
+import { ResumeParseReviewDialog } from '../components/form/ResumeParseReviewDialog';
 import { ResumePreview } from '../components/preview/ResumePreview';
 import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
-import { Alert, AlertDescription } from '../components/ui/alert';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -19,7 +19,6 @@ import {
   AlertDialogTrigger,
 } from '../components/ui/alert-dialog';
 import {
-  AlertTriangle,
   CheckCircle2,
   Download,
   Eye,
@@ -37,7 +36,8 @@ import {
 } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { TEMPLATE_CONFIGS, TemplateType } from '../types/resume';
-import { exportResumeAsJSON, importResumeFromJSON } from '../utils/resumeImportExport';
+import { exportResumeAsJSON } from '../utils/resumeImportExport';
+import type { ParsedResumeOutcome } from '../utils/resumeParser';
 import { isResumeEmpty, withSampleFallback } from '../utils/resumeHelpers';
 import { useToast } from '../components/ui/use-toast';
 import { useDocumentMeta } from '../hooks/useDocumentMeta';
@@ -48,10 +48,15 @@ const ResumeContent: React.FC = () => {
     "Your Career. Your Story. Your Format. Use Resumify's completely free resume maker to build and customize your ATS-friendly resume or CV with 7 templates, live preview, and direct selectable-text vector PDF download."
   );
   const [searchParams, setSearchParams] = useSearchParams();
+  const location = useLocation();
+  const navigate = useNavigate();
   const [mobileView, setMobileView] = useState<'edit' | 'preview'>('edit');
   const [activePanel, setActivePanel] = useState<BuilderPanel>('content');
-  const [pageCount, setPageCount] = useState(1);
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
+  const [isParsingUpload, setIsParsingUpload] = useState(false);
+  const [pendingParsedOutcome, setPendingParsedOutcome] = useState<ParsedResumeOutcome | null>(
+    null
+  );
 
   const {
     state,
@@ -65,14 +70,27 @@ const ResumeContent: React.FC = () => {
   } = useResume();
   const [showSamplePopup, setShowSamplePopup] = useState(
     () =>
-      isResumeEmpty(state.resumeData) ||
-      state.resumeData.personalInfo.email === 'alex.morgan@example.com'
+      !(location.state as { fromHomeUpload?: boolean } | null)?.fromHomeUpload &&
+      (isResumeEmpty(state.resumeData) ||
+        state.resumeData.personalInfo.email === 'alex.morgan@example.com')
   );
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
 
   useEffect(() => {
     void import('../utils/studioFonts');
+  }, []);
+
+  useEffect(() => {
+    const navState = location.state as { fromHomeUpload?: boolean } | null;
+    if (!navState?.fromHomeUpload) return;
+    toast({
+      title: 'Resume Details Imported',
+      description: 'Review and polish any extracted fields across your Content tabs.',
+    });
+    navigate('.', { replace: true, state: null });
+    // Run only when arriving from home page resume upload
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -150,32 +168,63 @@ const ResumeContent: React.FC = () => {
     }
   };
 
-  const handleImportJSON = () => {
+  const handleUploadTrigger = () => {
     fileInputRef.current?.click();
+  };
+
+  const processUploadedFile = async (file: File) => {
+    if (isParsingUpload) return;
+    setIsParsingUpload(true);
+    try {
+      const { parseResumeFile } = await import('../utils/resumeParser');
+      const outcome = await parseResumeFile(file, state.resumeData);
+
+      if (outcome.stats.sourceType === 'json') {
+        importResumeData(outcome.resumeData);
+        setShowSamplePopup(false);
+        toast({
+          title: 'Resume Imported',
+          description: 'Your JSON resume backup has been loaded successfully.',
+        });
+      } else {
+        setPendingParsedOutcome(outcome);
+      }
+    } catch (error) {
+      const message =
+        error instanceof Error
+          ? error.message
+          : 'Could not read this file. Please try a text-based PDF, TXT, or JSON file.';
+      toast({
+        title: 'Resume Upload Failed',
+        description: message,
+        variant: 'destructive',
+      });
+    } finally {
+      setIsParsingUpload(false);
+    }
   };
 
   const handleFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) return;
-
-    try {
-      const resumeData = await importResumeFromJSON(file);
-      importResumeData(resumeData);
-      toast({
-        title: 'Resume Imported',
-        description: 'Your resume data has been loaded successfully.',
-      });
-    } catch {
-      toast({
-        title: 'Import Failed',
-        description: 'Invalid file format or corrupted resume data.',
-        variant: 'destructive',
-      });
-    }
+    await processUploadedFile(file);
 
     if (fileInputRef.current) {
       fileInputRef.current.value = '';
     }
+  };
+
+  const handleApplyParsedResume = () => {
+    if (!pendingParsedOutcome) return;
+    importResumeData(pendingParsedOutcome.resumeData);
+    setPendingParsedOutcome(null);
+    setShowSamplePopup(false);
+    setActivePanel('content');
+    setMobileView('edit');
+    toast({
+      title: 'Resume Details Applied',
+      description: 'Review and polish any extracted fields across your Content tabs.',
+    });
   };
 
   const handleLoadSample = () => {
@@ -225,16 +274,6 @@ const ResumeContent: React.FC = () => {
       )}
 
       <main className="container mx-auto px-3 sm:px-4 py-4 sm:py-5 flex-1 flex flex-col">
-        {/* Multi-page notice */}
-        {pageCount > 1 && (
-          <Alert className="mb-4 border-warning bg-warning/10">
-            <AlertTriangle className="h-4 w-4" />
-            <AlertDescription className="text-xs sm:text-sm">
-              Your resume spans <strong>{pageCount} pages</strong>. Proper top/bottom page margins and page breaks are applied automatically in the downloaded PDF.
-            </AlertDescription>
-          </Alert>
-        )}
-
         {/* Mobile / Tablet View Switcher & Quick PDF Button */}
         <div className="lg:hidden mb-4 flex flex-wrap items-center justify-between gap-2">
           <div className="inline-flex rounded-lg border border-border bg-card p-1">
@@ -258,20 +297,38 @@ const ResumeContent: React.FC = () => {
             </Button>
           </div>
 
-          <Button
-            size="sm"
-            variant="default"
-            onClick={handleDownloadPDF}
-            disabled={isGeneratingPdf}
-            className="gap-1.5 h-9 px-3"
-          >
-            {isGeneratingPdf ? (
-              <Loader2 className="w-4 h-4 animate-spin" />
-            ) : (
-              <Download className="w-4 h-4" />
-            )}
-            {isGeneratingPdf ? 'Generating...' : 'Download PDF'}
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={handleUploadTrigger}
+              disabled={isParsingUpload}
+              className="gap-1.5 h-9 px-2.5 border-primary/40 text-primary hover:bg-primary/5 hover:text-primary"
+              title="Upload existing resume (.pdf, .txt, .md, or .json)"
+            >
+              {isParsingUpload ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <Upload className="w-4 h-4" />
+              )}
+              <span>Upload</span>
+            </Button>
+
+            <Button
+              size="sm"
+              variant="default"
+              onClick={handleDownloadPDF}
+              disabled={isGeneratingPdf}
+              className="gap-1.5 h-9 px-3"
+            >
+              {isGeneratingPdf ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <Download className="w-4 h-4" />
+              )}
+              {isGeneratingPdf ? 'Generating...' : 'Download PDF'}
+            </Button>
+          </div>
         </div>
 
         {/* Main Responsive Workspace */}
@@ -340,7 +397,9 @@ const ResumeContent: React.FC = () => {
                 activePanel={activePanel}
                 onNavigatePanel={setActivePanel}
                 onLoadSample={handleLoadSample}
-                onImportJSON={handleImportJSON}
+                onUploadClick={handleUploadTrigger}
+                onUploadFile={processUploadedFile}
+                isParsingUpload={isParsingUpload}
               />
             </div>
           </section>
@@ -417,11 +476,17 @@ const ResumeContent: React.FC = () => {
                 <Button
                   size="sm"
                   variant="outline"
-                  className="flex items-center gap-1.5 px-2.5 h-8 text-xs"
-                  onClick={handleImportJSON}
+                  className="flex items-center gap-1.5 px-2.5 h-8 text-xs border-primary/40 text-primary hover:bg-primary/5 hover:text-primary"
+                  onClick={handleUploadTrigger}
+                  disabled={isParsingUpload}
+                  title="Upload existing resume (.pdf, .txt, .md, or .json)"
                 >
-                  <Upload className="w-3.5 h-3.5" />
-                  <span>Import</span>
+                  {isParsingUpload ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Upload className="w-3.5 h-3.5" />
+                  )}
+                  <span>{isParsingUpload ? 'Parsing...' : 'Upload Resume'}</span>
                 </Button>
 
                 <Button
@@ -451,17 +516,24 @@ const ResumeContent: React.FC = () => {
               </div>
             </div>
 
-            {/* Hidden file input for JSON import */}
+            {/* Hidden file input for PDF / TXT / MD / JSON resume upload */}
             <input
               type="file"
               ref={fileInputRef}
               onChange={handleFileChange}
-              accept=".json,application/json"
+              accept=".pdf,.txt,.md,.json,application/pdf,text/plain,text/markdown,application/json"
               className="hidden"
             />
 
+            <ResumeParseReviewDialog
+              outcome={pendingParsedOutcome}
+              hasExistingContent={!isResumeEmpty(state.resumeData)}
+              onCancel={() => setPendingParsedOutcome(null)}
+              onConfirm={handleApplyParsedResume}
+            />
+
             <div className="flex-1 min-h-0 overflow-hidden bg-surface-secondary">
-              <ResumePreview onPageCountChange={setPageCount} />
+              <ResumePreview />
             </div>
           </section>
         </div>

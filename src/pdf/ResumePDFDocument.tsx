@@ -66,10 +66,16 @@ function getPdfScale(fontSize: ResumeData['fontSize'], isSerif: boolean) {
 function sanitizePdfText(value?: string): string {
   if (!value) return '';
   return value
+    .replace(/[\u200B-\u200D\uFEFF\u00AD]/g, '')
+    .replace(/[\u00A0\u202F\u2009]/g, ' ')
+    .replace(/\t+/g, '  ')
     .replace(/[\u2018\u2019]/g, "'")
     .replace(/[\u201C\u201D]/g, '"')
-    .replace(/\u2022/g, '•')
-    .replace(/[^\x20-\xFF\n\r\t•–—]/g, '');
+    .replace(/\u2026/g, '...')
+    .replace(/[\u2192\u21D2]/g, '->')
+    .replace(/[\u2010-\u2012\u2212]/g, '-')
+    .replace(/[\u2022\u25AA\u25AB\u2023\u2043\u25E6\u25CF\u25C6]/g, '•')
+    .replace(/[^\x20-\xFF\n\r•–—]/g, '');
 }
 
 function hexToRgba(hex: string, alpha: number): string {
@@ -195,8 +201,19 @@ export const ResumePDFDocument: React.FC<ResumePDFDocumentProps> = ({ data }) =>
     rowBetween: {
       flexDirection: 'row',
       justifyContent: 'space-between',
-      alignItems: 'baseline',
+      alignItems: 'flex-start',
       gap: 8,
+    },
+    rowTitleLeft: {
+      flexGrow: 1,
+      flexShrink: 1,
+      flexBasis: 0,
+      minWidth: 0,
+      paddingRight: 8,
+    },
+    rowDateRight: {
+      flexShrink: 0,
+      textAlign: 'right',
     },
     itemTitle: {
       fontFamily: resolvedFont,
@@ -236,6 +253,7 @@ export const ResumePDFDocument: React.FC<ResumePDFDocumentProps> = ({ data }) =>
     },
     bulletText: {
       flex: 1,
+      minWidth: 0,
       fontSize: sz.body,
       lineHeight: sz.lineHeight,
       color: textColor,
@@ -306,27 +324,52 @@ export const ResumePDFDocument: React.FC<ResumePDFDocumentProps> = ({ data }) =>
     </View>
   );
 
-  const renderBullets = (points: string[]) =>
+  const renderBullets = (points: string[], preventSplit = true) =>
     points.map((point, idx) => (
-      <View key={`pt-${idx}`} style={styles.bulletRow}>
+      <View key={`pt-${idx}`} style={styles.bulletRow} wrap={!preventSplit ? true : false}>
         <Text style={styles.bulletGlyph}>•</Text>
         <Text style={styles.bulletText}>{sanitizePdfText(point)}</Text>
       </View>
     ));
+
+  const renderSectionList = (items: Array<React.ReactElement | null | React.ReactElement[]>) => {
+    const valid = items
+      .flat()
+      .filter((item): item is React.ReactElement => item !== null && React.isValidElement(item));
+    return valid.map((item, idx) =>
+      idx === valid.length - 1
+        ? React.cloneElement(item, {
+            style: [item.props?.style, { marginBottom: 0 }],
+          })
+        : item
+    );
+  };
 
   const renderCustom = (
     cs: CustomSection,
     headingStyle = styles.sectionHeading
   ) => {
     const points = cs.type === 'bullets' ? parseBulletPoints(cs.content) : [];
+    const firstPoint = points.length > 0 ? [points[0]] : [];
+    const restPoints = points.length > 1 ? points.slice(1) : [];
+    const isShortParagraph = cs.type !== 'bullets' && cs.content.length <= 450;
+
+    if (cs.type === 'bullets') {
+      return (
+        <View key={cs.id} style={styles.sectionBlock}>
+          <View wrap={false}>
+            <Text style={headingStyle}>{sanitizePdfText(cs.title)}</Text>
+            {firstPoint.length > 0 ? renderBullets(firstPoint, false) : null}
+          </View>
+          {restPoints.length > 0 ? renderBullets(restPoints, true) : null}
+        </View>
+      );
+    }
+
     return (
-      <View key={cs.id} style={styles.sectionBlock} wrap={false}>
+      <View key={cs.id} style={styles.sectionBlock} wrap={isShortParagraph}>
         <Text style={headingStyle}>{sanitizePdfText(cs.title)}</Text>
-        {cs.type === 'bullets' ? (
-          renderBullets(points)
-        ) : (
-          <Text style={styles.bodyText}>{sanitizePdfText(cs.content)}</Text>
-        )}
+        <Text style={styles.bodyText}>{sanitizePdfText(cs.content)}</Text>
       </View>
     );
   };
@@ -358,73 +401,91 @@ export const ResumePDFDocument: React.FC<ResumePDFDocumentProps> = ({ data }) =>
         {renderSeparatedContacts(buildContacts(false), '|', true, textColor, textColor, true)}
       </View>
 
-      {visibleSections.map((section) => {
-        if (section.id === 'summary' && summary) {
+      {renderSectionList(
+        visibleSections.map((section) => {
+          if (section.id === 'summary' && summary) {
           return (
-            <View key={section.id} style={styles.sectionBlock} wrap={false}>
+            <View key={section.id} style={styles.sectionBlock} wrap={summary.length <= 500}>
               <Text style={styles.sectionHeading}>Summary</Text>
               <Text style={styles.bodyText}>{sanitizePdfText(summary)}</Text>
             </View>
           );
         }
         if (section.id === 'education' && education.length > 0) {
+          const renderEduRow = (edu: (typeof education)[number], isLast: boolean) => (
+            <View key={edu.id} wrap={false} style={{ marginBottom: isLast ? 0 : 6 }}>
+              <View style={styles.rowBetween}>
+                <Text style={[styles.itemTitle, styles.rowTitleLeft]}>
+                  {sanitizePdfText(edu.institution)}
+                </Text>
+                <Text style={[styles.itemMeta, styles.rowDateRight]}>
+                  {sanitizePdfText(edu.location)}
+                </Text>
+              </View>
+              <View style={styles.rowBetween}>
+                <Text style={[styles.bodyText, styles.rowTitleLeft, { fontStyle: 'italic' }]}>
+                  {sanitizePdfText(edu.degree)}
+                  {edu.gpa ? ` • GPA: ${sanitizePdfText(edu.gpa)}` : ''}
+                  {edu.honors ? ` • ${sanitizePdfText(edu.honors)}` : ''}
+                </Text>
+                <Text style={[styles.itemMeta, styles.rowDateRight]}>
+                  {sanitizePdfText(edu.graduationYear)}
+                </Text>
+              </View>
+            </View>
+          );
           return (
             <View key={section.id} style={styles.sectionBlock}>
-              <Text style={styles.sectionHeading} minPresenceAhead={75}>
-                Education
-              </Text>
-              {education.map((edu) => (
-                <View key={edu.id} wrap={false} style={{ marginBottom: 6 }}>
-                  <View style={styles.rowBetween}>
-                    <Text style={styles.itemTitle}>{sanitizePdfText(edu.institution)}</Text>
-                    <Text style={styles.itemMeta}>{sanitizePdfText(edu.location)}</Text>
-                  </View>
-                  <View style={styles.rowBetween}>
-                    <Text style={[styles.bodyText, { fontStyle: 'italic' }]}>
-                      {sanitizePdfText(edu.degree)}
-                      {edu.gpa ? ` • GPA: ${sanitizePdfText(edu.gpa)}` : ''}
-                      {edu.honors ? ` • ${sanitizePdfText(edu.honors)}` : ''}
-                    </Text>
-                    <Text style={styles.itemMeta}>{sanitizePdfText(edu.graduationYear)}</Text>
-                  </View>
-                </View>
-              ))}
+              <View wrap={false}>
+                <Text style={styles.sectionHeading}>Education</Text>
+                {renderEduRow(education[0], education.length === 1)}
+              </View>
+              {education.slice(1).map((edu, idx) => renderEduRow(edu, idx === education.length - 2))}
             </View>
           );
         }
         if (section.id === 'experience' && experience.length > 0) {
           return (
             <View key={section.id} style={styles.sectionBlock}>
-              <Text style={styles.sectionHeading} minPresenceAhead={90}>
-                Experience
-              </Text>
-              {experience.map((exp) => {
+              {experience.map((exp, expIdx) => {
                 const points = exp.bulletPoints.map((p) => p.trim()).filter(Boolean);
+                const hasDesc = Boolean(exp.description);
+                const firstBullet = !hasDesc && points.length > 0 ? [points[0]] : [];
+                const remainingBullets = !hasDesc && points.length > 1 ? points.slice(1) : hasDesc ? points : [];
                 return (
-                  <View key={exp.id} wrap={false} style={styles.itemBlock}>
-                    <View style={styles.rowBetween}>
-                      <Text style={styles.itemTitle}>{sanitizePdfText(exp.jobTitle)}</Text>
-                      <Text style={styles.itemMeta}>
-                        {formatResumeDate(exp.startDate)} -{' '}
-                        {exp.current ? 'Present' : formatResumeDate(exp.endDate)}
-                      </Text>
-                    </View>
-                    <View style={[styles.rowBetween, { marginBottom: 3 }]}>
-                      <Text style={[styles.itemSubtitle, { fontStyle: 'italic' }]}>
-                        {sanitizePdfText(exp.company)}
-                      </Text>
-                      {exp.location ? (
-                        <Text style={[styles.itemMeta, { fontStyle: 'italic' }]}>
-                          {sanitizePdfText(exp.location)}
+                  <View
+                    key={exp.id}
+                    style={{ marginBottom: expIdx === experience.length - 1 ? 0 : 8 }}
+                  >
+                    <View wrap={false}>
+                      {expIdx === 0 ? <Text style={styles.sectionHeading}>Experience</Text> : null}
+                      <View style={styles.rowBetween}>
+                        <Text style={[styles.itemTitle, styles.rowTitleLeft]}>
+                          {sanitizePdfText(exp.jobTitle)}
+                        </Text>
+                        <Text style={[styles.itemMeta, styles.rowDateRight]}>
+                          {formatResumeDate(exp.startDate)} -{' '}
+                          {exp.current ? 'Present' : formatResumeDate(exp.endDate)}
+                        </Text>
+                      </View>
+                      <View style={[styles.rowBetween, { marginBottom: 3 }]}>
+                        <Text style={[styles.itemSubtitle, styles.rowTitleLeft, { fontStyle: 'italic' }]}>
+                          {sanitizePdfText(exp.company)}
+                        </Text>
+                        {exp.location ? (
+                          <Text style={[styles.itemMeta, styles.rowDateRight, { fontStyle: 'italic' }]}>
+                            {sanitizePdfText(exp.location)}
+                          </Text>
+                        ) : null}
+                      </View>
+                      {exp.description ? (
+                        <Text style={[styles.bodyText, { marginBottom: 2 }]}>
+                          {sanitizePdfText(exp.description)}
                         </Text>
                       ) : null}
+                      {firstBullet.length > 0 ? renderBullets(firstBullet, false) : null}
                     </View>
-                    {exp.description ? (
-                      <Text style={[styles.bodyText, { marginBottom: 2 }]}>
-                        {sanitizePdfText(exp.description)}
-                      </Text>
-                    ) : null}
-                    {points.length > 0 ? renderBullets(points) : null}
+                    {remainingBullets.length > 0 ? renderBullets(remainingBullets) : null}
                   </View>
                 );
               })}
@@ -434,34 +495,45 @@ export const ResumePDFDocument: React.FC<ResumePDFDocumentProps> = ({ data }) =>
         if (section.id === 'projects' && projects.length > 0) {
           return (
             <View key={section.id} style={styles.sectionBlock}>
-              <Text style={styles.sectionHeading} minPresenceAhead={85}>
-                Projects
-              </Text>
-              {projects.map((proj) => {
+              {projects.map((proj, projIdx) => {
                 const live = normalizeUrl(proj.liveUrl);
                 const git = normalizeUrl(proj.githubUrl);
                 return (
-                  <View key={proj.id} wrap={false} style={styles.itemBlock}>
-                    <View style={[styles.rowBetween, { marginBottom: 2 }]}>
-                      <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap' }}>
-                        <Text style={styles.itemTitle}>{sanitizePdfText(proj.title)}</Text>
-                        {proj.technologies.length > 0 ? (
-                          <Text style={[styles.itemMeta, { fontStyle: 'italic' }]}>
-                            {' '}
-                            | {proj.technologies.map((t) => sanitizePdfText(t)).join(', ')}
+                  <View
+                    key={proj.id}
+                    style={{ marginBottom: projIdx === projects.length - 1 ? 0 : 8 }}
+                  >
+                    <View wrap={false}>
+                      {projIdx === 0 ? <Text style={styles.sectionHeading}>Projects</Text> : null}
+                      <View style={[styles.rowBetween, { marginBottom: 2 }]}>
+                        <View
+                          style={{
+                            flex: 1,
+                            minWidth: 0,
+                            paddingRight: 8,
+                            flexDirection: 'row',
+                            flexWrap: 'wrap',
+                          }}
+                        >
+                          <Text style={styles.itemTitle}>{sanitizePdfText(proj.title)}</Text>
+                          {proj.technologies.length > 0 ? (
+                            <Text style={[styles.itemMeta, { fontStyle: 'italic' }]}>
+                              {' '}
+                              | {proj.technologies.map((t) => sanitizePdfText(t)).join(', ')}
+                            </Text>
+                          ) : null}
+                        </View>
+                        {(proj.startDate || proj.endDate) ? (
+                          <Text style={[styles.itemMeta, styles.rowDateRight]}>
+                            {formatResumeDate(proj.startDate)}
+                            {proj.endDate ? ` - ${formatResumeDate(proj.endDate)}` : ''}
                           </Text>
                         ) : null}
                       </View>
-                      {(proj.startDate || proj.endDate) ? (
-                        <Text style={styles.itemMeta}>
-                          {formatResumeDate(proj.startDate)}
-                          {proj.endDate ? ` - ${formatResumeDate(proj.endDate)}` : ''}
-                        </Text>
+                      {proj.description ? (
+                        <Text style={styles.bodyText}>{sanitizePdfText(proj.description)}</Text>
                       ) : null}
                     </View>
-                    {proj.description ? (
-                      <Text style={styles.bodyText}>{sanitizePdfText(proj.description)}</Text>
-                    ) : null}
                     {(live || git) ? (
                       <View style={{ flexDirection: 'row', gap: 10, marginTop: 2 }}>
                         {live ? (
@@ -484,33 +556,39 @@ export const ResumePDFDocument: React.FC<ResumePDFDocumentProps> = ({ data }) =>
         }
         if (section.id === 'skills' && hasSkills) {
           return (
-            <View key={section.id} style={styles.sectionBlock} wrap={false}>
-              <Text style={styles.sectionHeading}>Technical Skills</Text>
+            <View key={section.id} style={styles.sectionBlock}>
               {skills.mode === 'simple' ? (
-                <Text style={styles.bodyText}>
-                  <Text style={{ fontWeight: 700 }}>Skills: </Text>
-                  {skills.simple.map((s) => sanitizePdfText(s)).join(', ')}
-                </Text>
-              ) : (
-                skills.categorized.map((cat) => (
-                  <Text key={cat.id} style={[styles.bodyText, { marginBottom: 2 }]}>
-                    <Text style={{ fontWeight: 700 }}>{sanitizePdfText(cat.name)}: </Text>
-                    {cat.skills.map((s) => sanitizePdfText(s)).join(', ')}
+                <View wrap={false}>
+                  <Text style={styles.sectionHeading}>Technical Skills</Text>
+                  <Text style={styles.bodyText}>
+                    <Text style={{ fontWeight: 700 }}>Skills: </Text>
+                    {skills.simple.map((s) => sanitizePdfText(s)).join(', ')}
                   </Text>
-                ))
+                </View>
+              ) : (
+                <>
+                  {skills.categorized.map((cat, catIdx) => (
+                    <View key={cat.id} wrap={false} style={{ marginBottom: 2 }}>
+                      {catIdx === 0 ? <Text style={styles.sectionHeading}>Technical Skills</Text> : null}
+                      <Text style={styles.bodyText}>
+                        <Text style={{ fontWeight: 700 }}>{sanitizePdfText(cat.name)}: </Text>
+                        {cat.skills.map((s) => sanitizePdfText(s)).join(', ')}
+                      </Text>
+                    </View>
+                  ))}
+                </>
               )}
             </View>
           );
         }
         if (section.id === 'custom' && customSections.some((cs) => cs.visible)) {
-          return (
-            <View key={section.id}>
-              {customSections.filter((cs) => cs.visible).map((cs) => renderCustom(cs))}
-            </View>
-          );
+          return customSections
+            .filter((cs) => cs.visible)
+            .map((cs) => renderCustom(cs, styles.sectionHeading));
         }
         return null;
-      })}
+      })
+      )}
     </>
   );
 
@@ -557,10 +635,11 @@ export const ResumePDFDocument: React.FC<ResumePDFDocumentProps> = ({ data }) =>
           {renderSeparatedContacts(buildContacts(true), '•', true, textColor, textColor, false)}
         </View>
 
-        {visibleSections.map((section) => {
-          if (section.id === 'summary' && summary) {
+        {renderSectionList(
+          visibleSections.map((section) => {
+            if (section.id === 'summary' && summary) {
             return (
-              <View key={section.id} style={styles.sectionBlock} wrap={false}>
+              <View key={section.id} style={styles.sectionBlock} wrap={summary.length <= 500}>
                 <Text style={harvardHeading}>Executive Profile</Text>
                 <Text style={styles.bodyText}>{sanitizePdfText(summary)}</Text>
               </View>
@@ -569,34 +648,49 @@ export const ResumePDFDocument: React.FC<ResumePDFDocumentProps> = ({ data }) =>
           if (section.id === 'experience' && experience.length > 0) {
             return (
               <View key={section.id} style={styles.sectionBlock}>
-                <Text style={harvardHeading} minPresenceAhead={90}>
-                  Professional Experience
-                </Text>
-                {experience.map((exp) => {
+                {experience.map((exp, expIdx) => {
                   const points = exp.bulletPoints.map((p) => p.trim()).filter(Boolean);
+                  const hasDesc = Boolean(exp.description);
+                  const firstBullet = !hasDesc && points.length > 0 ? [points[0]] : [];
+                  const remainingBullets = !hasDesc && points.length > 1 ? points.slice(1) : hasDesc ? points : [];
                   return (
-                    <View key={exp.id} wrap={false} style={styles.itemBlock}>
-                      <View style={styles.rowBetween}>
-                        <Text style={[styles.itemTitle, { textTransform: 'uppercase' }]}>
-                          {sanitizePdfText(exp.company)}
-                        </Text>
-                        <Text style={styles.itemMeta}>{sanitizePdfText(exp.location)}</Text>
+                    <View
+                      key={exp.id}
+                      style={{ marginBottom: expIdx === experience.length - 1 ? 0 : 8 }}
+                    >
+                      <View wrap={false}>
+                        {expIdx === 0 ? <Text style={harvardHeading}>Professional Experience</Text> : null}
+                        <View style={styles.rowBetween}>
+                          <Text style={[styles.itemTitle, styles.rowTitleLeft, { textTransform: 'uppercase' }]}>
+                            {sanitizePdfText(exp.company)}
+                          </Text>
+                          <Text style={[styles.itemMeta, styles.rowDateRight]}>
+                            {sanitizePdfText(exp.location)}
+                          </Text>
+                        </View>
+                        <View style={[styles.rowBetween, { marginBottom: 3 }]}>
+                          <Text
+                            style={[
+                              styles.itemSubtitle,
+                              styles.rowTitleLeft,
+                              { fontStyle: 'italic', fontWeight: 700 },
+                            ]}
+                          >
+                            {sanitizePdfText(exp.jobTitle)}
+                          </Text>
+                          <Text style={[styles.itemMeta, styles.rowDateRight]}>
+                            {formatResumeDate(exp.startDate)} -{' '}
+                            {exp.current ? 'Present' : formatResumeDate(exp.endDate)}
+                          </Text>
+                        </View>
+                        {exp.description ? (
+                          <Text style={[styles.bodyText, { marginBottom: 2 }]}>
+                            {sanitizePdfText(exp.description)}
+                          </Text>
+                        ) : null}
+                        {firstBullet.length > 0 ? renderBullets(firstBullet, false) : null}
                       </View>
-                      <View style={[styles.rowBetween, { marginBottom: 3 }]}>
-                        <Text style={[styles.itemSubtitle, { fontStyle: 'italic', fontWeight: 700 }]}>
-                          {sanitizePdfText(exp.jobTitle)}
-                        </Text>
-                        <Text style={styles.itemMeta}>
-                          {formatResumeDate(exp.startDate)} -{' '}
-                          {exp.current ? 'Present' : formatResumeDate(exp.endDate)}
-                        </Text>
-                      </View>
-                      {exp.description ? (
-                        <Text style={[styles.bodyText, { marginBottom: 2 }]}>
-                          {sanitizePdfText(exp.description)}
-                        </Text>
-                      ) : null}
-                      {points.length > 0 ? renderBullets(points) : null}
+                      {remainingBullets.length > 0 ? renderBullets(remainingBullets) : null}
                     </View>
                   );
                 })}
@@ -606,24 +700,30 @@ export const ResumePDFDocument: React.FC<ResumePDFDocumentProps> = ({ data }) =>
           if (section.id === 'education' && education.length > 0) {
             return (
               <View key={section.id} style={styles.sectionBlock}>
-                <Text style={harvardHeading} minPresenceAhead={75}>
-                  Education
-                </Text>
-                {education.map((edu) => (
-                  <View key={edu.id} wrap={false} style={{ marginBottom: 6 }}>
+                {education.map((edu, eduIdx) => (
+                  <View
+                    key={edu.id}
+                    wrap={false}
+                    style={{ marginBottom: eduIdx === education.length - 1 ? 0 : 6 }}
+                  >
+                    {eduIdx === 0 ? <Text style={harvardHeading}>Education</Text> : null}
                     <View style={styles.rowBetween}>
-                      <Text style={[styles.itemTitle, { textTransform: 'uppercase' }]}>
+                      <Text style={[styles.itemTitle, styles.rowTitleLeft, { textTransform: 'uppercase' }]}>
                         {sanitizePdfText(edu.institution)}
                       </Text>
-                      <Text style={styles.itemMeta}>{sanitizePdfText(edu.location)}</Text>
+                      <Text style={[styles.itemMeta, styles.rowDateRight]}>
+                        {sanitizePdfText(edu.location)}
+                      </Text>
                     </View>
                     <View style={styles.rowBetween}>
-                      <Text style={[styles.bodyText, { fontStyle: 'italic' }]}>
+                      <Text style={[styles.bodyText, styles.rowTitleLeft, { fontStyle: 'italic' }]}>
                         {sanitizePdfText(edu.degree)}
                         {edu.gpa ? `, GPA: ${sanitizePdfText(edu.gpa)}` : ''}
                         {edu.honors ? ` -- ${sanitizePdfText(edu.honors)}` : ''}
                       </Text>
-                      <Text style={styles.itemMeta}>{sanitizePdfText(edu.graduationYear)}</Text>
+                      <Text style={[styles.itemMeta, styles.rowDateRight]}>
+                        {sanitizePdfText(edu.graduationYear)}
+                      </Text>
                     </View>
                   </View>
                 ))}
@@ -633,21 +733,30 @@ export const ResumePDFDocument: React.FC<ResumePDFDocumentProps> = ({ data }) =>
           if (section.id === 'projects' && projects.length > 0) {
             return (
               <View key={section.id} style={styles.sectionBlock}>
-                <Text style={harvardHeading} minPresenceAhead={85}>
-                  Selected Initiatives & Projects
-                </Text>
-                {projects.map((proj) => (
-                  <View key={proj.id} wrap={false} style={styles.itemBlock}>
-                    <View style={styles.rowBetween}>
-                      <Text style={styles.itemTitle}>{sanitizePdfText(proj.title)}</Text>
-                      {(proj.startDate || proj.endDate) ? (
-                        <Text style={styles.itemMeta}>
-                          {formatResumeDate(proj.startDate)}
-                          {proj.endDate ? ` - ${formatResumeDate(proj.endDate)}` : ''}
+                {projects.map((proj, projIdx) => (
+                  <View
+                    key={proj.id}
+                    style={{ marginBottom: projIdx === projects.length - 1 ? 0 : 8 }}
+                  >
+                    <View wrap={false}>
+                      {projIdx === 0 ? (
+                        <Text style={harvardHeading}>Selected Initiatives & Projects</Text>
+                      ) : null}
+                      <View style={styles.rowBetween}>
+                        <Text style={[styles.itemTitle, styles.rowTitleLeft]}>
+                          {sanitizePdfText(proj.title)}
                         </Text>
+                        {(proj.startDate || proj.endDate) ? (
+                          <Text style={[styles.itemMeta, styles.rowDateRight]}>
+                            {formatResumeDate(proj.startDate)}
+                            {proj.endDate ? ` - ${formatResumeDate(proj.endDate)}` : ''}
+                          </Text>
+                        ) : null}
+                      </View>
+                      {proj.description ? (
+                        <Text style={styles.bodyText}>{sanitizePdfText(proj.description)}</Text>
                       ) : null}
                     </View>
-                    <Text style={styles.bodyText}>{sanitizePdfText(proj.description)}</Text>
                     {proj.technologies.length > 0 ? (
                       <Text style={[styles.itemMeta, { fontStyle: 'italic' }]}>
                         Technologies: {proj.technologies.map((t) => sanitizePdfText(t)).join(', ')}
@@ -660,32 +769,40 @@ export const ResumePDFDocument: React.FC<ResumePDFDocumentProps> = ({ data }) =>
           }
           if (section.id === 'skills' && hasSkills) {
             return (
-              <View key={section.id} style={styles.sectionBlock} wrap={false}>
-                <Text style={harvardHeading}>Core Competencies & Technical Skills</Text>
+              <View key={section.id} style={styles.sectionBlock}>
                 {skills.mode === 'simple' ? (
-                  <Text style={[styles.bodyText, { textAlign: 'center' }]}>
-                    {skills.simple.map((s) => sanitizePdfText(s)).join(' • ')}
-                  </Text>
-                ) : (
-                  skills.categorized.map((cat) => (
-                    <Text key={cat.id} style={[styles.bodyText, { marginBottom: 2 }]}>
-                      <Text style={{ fontWeight: 700 }}>{sanitizePdfText(cat.name)}: </Text>
-                      {cat.skills.map((s) => sanitizePdfText(s)).join(', ')}
+                  <View wrap={false}>
+                    <Text style={harvardHeading}>Core Competencies & Technical Skills</Text>
+                    <Text style={[styles.bodyText, { textAlign: 'center' }]}>
+                      {skills.simple.map((s) => sanitizePdfText(s)).join(' • ')}
                     </Text>
-                  ))
+                  </View>
+                ) : (
+                  <>
+                    {skills.categorized.map((cat, catIdx) => (
+                      <View key={cat.id} wrap={false} style={{ marginBottom: 2 }}>
+                        {catIdx === 0 ? (
+                          <Text style={harvardHeading}>Core Competencies & Technical Skills</Text>
+                        ) : null}
+                        <Text style={styles.bodyText}>
+                          <Text style={{ fontWeight: 700 }}>{sanitizePdfText(cat.name)}: </Text>
+                          {cat.skills.map((s) => sanitizePdfText(s)).join(', ')}
+                        </Text>
+                      </View>
+                    ))}
+                  </>
                 )}
               </View>
             );
           }
           if (section.id === 'custom' && customSections.some((cs) => cs.visible)) {
-            return (
-              <View key={section.id}>
-                {customSections.filter((cs) => cs.visible).map((cs) => renderCustom(cs, harvardHeading))}
-              </View>
-            );
+            return customSections
+              .filter((cs) => cs.visible)
+              .map((cs) => renderCustom(cs, harvardHeading));
           }
           return null;
-        })}
+        })
+        )}
       </>
     );
   };
@@ -746,10 +863,11 @@ export const ResumePDFDocument: React.FC<ResumePDFDocumentProps> = ({ data }) =>
           </View>
         )}
 
-        {visibleSections.map((section) => {
-          if (section.id === 'summary' && summary) {
+        {renderSectionList(
+          visibleSections.map((section) => {
+            if (section.id === 'summary' && summary) {
             return (
-              <View key={section.id} style={styles.sectionBlock} wrap={false}>
+              <View key={section.id} style={styles.sectionBlock} wrap={summary.length <= 500}>
                 <Text style={headingStyle}>
                   {isMinimal ? 'Profile' : 'Professional Summary'}
                 </Text>
@@ -758,11 +876,59 @@ export const ResumePDFDocument: React.FC<ResumePDFDocumentProps> = ({ data }) =>
             );
           }
           if (section.id === 'experience' && experience.length > 0) {
+            const expTitle = variant === 'business-professional' ? 'Professional Experience' : 'Experience';
+            const renderExpHeader = (exp: (typeof experience)[number], firstBullet: string[]) => (
+              <View wrap={false}>
+                <View style={styles.rowBetween}>
+                  <Text style={[styles.itemTitle, styles.rowTitleLeft]}>
+                    {sanitizePdfText(exp.jobTitle)}
+                  </Text>
+                  <Text style={[styles.itemMeta, styles.rowDateRight]}>
+                    {formatResumeDate(exp.startDate)} -{' '}
+                    {exp.current ? 'Present' : formatResumeDate(exp.endDate)}
+                  </Text>
+                </View>
+                <Text style={[styles.itemSubtitle, { marginBottom: 3 }]}>
+                  {sanitizePdfText(exp.company)}
+                  {exp.location ? ` • ${sanitizePdfText(exp.location)}` : ''}
+                </Text>
+                {exp.description ? (
+                  <Text style={[styles.bodyText, { marginBottom: 2 }]}>
+                    {sanitizePdfText(exp.description)}
+                  </Text>
+                ) : null}
+                {firstBullet.length > 0 ? renderBullets(firstBullet, false) : null}
+              </View>
+            );
+            const firstExp = experience[0];
+            const firstPoints = firstExp.bulletPoints.map((p) => p.trim()).filter(Boolean);
+            const firstHasDesc = Boolean(firstExp.description);
+            const firstFirstBullet = !firstHasDesc && firstPoints.length > 0 ? [firstPoints[0]] : [];
+            const firstRestBullets =
+              !firstHasDesc && firstPoints.length > 1 ? firstPoints.slice(1) : firstHasDesc ? firstPoints : [];
+
             return (
               <View key={section.id} style={styles.sectionBlock}>
-                <Text style={headingStyle} minPresenceAhead={90}>
-                  {variant === 'business-professional' ? 'Professional Experience' : 'Experience'}
-                </Text>
+                <View wrap={false}>
+                  <Text style={headingStyle}>{expTitle}</Text>
+                  <View
+                    style={
+                      isEditorial
+                        ? {
+                            borderLeftWidth: 1.5,
+                            borderLeftColor: hexToRgba(accent, 0.45),
+                            paddingLeft: 10,
+                            marginLeft: 2,
+                            marginBottom: firstRestBullets.length === 0 && experience.length > 1 ? 8 : 0,
+                          }
+                        : {
+                            marginBottom: firstRestBullets.length === 0 && experience.length > 1 ? 8 : 0,
+                          }
+                    }
+                  >
+                    {renderExpHeader(firstExp, firstFirstBullet)}
+                  </View>
+                </View>
                 <View
                   style={
                     isEditorial
@@ -775,27 +941,24 @@ export const ResumePDFDocument: React.FC<ResumePDFDocumentProps> = ({ data }) =>
                       : {}
                   }
                 >
-                  {experience.map((exp) => {
+                  {firstRestBullets.length > 0 ? (
+                    <View style={{ marginBottom: experience.length > 1 ? 8 : 0 }}>
+                      {renderBullets(firstRestBullets)}
+                    </View>
+                  ) : null}
+                  {experience.slice(1).map((exp, expIdx) => {
                     const points = exp.bulletPoints.map((p) => p.trim()).filter(Boolean);
+                    const hasDesc = Boolean(exp.description);
+                    const firstBullet = !hasDesc && points.length > 0 ? [points[0]] : [];
+                    const remainingBullets =
+                      !hasDesc && points.length > 1 ? points.slice(1) : hasDesc ? points : [];
                     return (
-                      <View key={exp.id} wrap={false} style={styles.itemBlock}>
-                        <View style={styles.rowBetween}>
-                          <Text style={styles.itemTitle}>{sanitizePdfText(exp.jobTitle)}</Text>
-                          <Text style={styles.itemMeta}>
-                            {formatResumeDate(exp.startDate)} -{' '}
-                            {exp.current ? 'Present' : formatResumeDate(exp.endDate)}
-                          </Text>
-                        </View>
-                        <Text style={[styles.itemSubtitle, { marginBottom: 3 }]}>
-                          {sanitizePdfText(exp.company)}
-                          {exp.location ? ` • ${sanitizePdfText(exp.location)}` : ''}
-                        </Text>
-                        {exp.description ? (
-                          <Text style={[styles.bodyText, { marginBottom: 2 }]}>
-                            {sanitizePdfText(exp.description)}
-                          </Text>
-                        ) : null}
-                        {points.length > 0 ? renderBullets(points) : null}
+                      <View
+                        key={exp.id}
+                        style={{ marginBottom: expIdx === experience.length - 2 ? 0 : 8 }}
+                      >
+                        {renderExpHeader(exp, firstBullet)}
+                        {remainingBullets.length > 0 ? renderBullets(remainingBullets) : null}
                       </View>
                     );
                   })}
@@ -806,35 +969,44 @@ export const ResumePDFDocument: React.FC<ResumePDFDocumentProps> = ({ data }) =>
           if (section.id === 'projects' && projects.length > 0) {
             return (
               <View key={section.id} style={styles.sectionBlock}>
-                <Text style={headingStyle} minPresenceAhead={85}>
-                  {isMinimal ? 'Projects' : 'Key Projects'}
-                </Text>
-                {projects.map((proj) => {
+                {projects.map((proj, projIdx) => {
                   const live = normalizeUrl(proj.liveUrl);
                   const git = normalizeUrl(proj.githubUrl);
                   return (
-                    <View key={proj.id} wrap={false} style={styles.itemBlock}>
-                      <View style={styles.rowBetween}>
-                        <Text style={styles.itemTitle}>{sanitizePdfText(proj.title)}</Text>
-                        {(proj.startDate || proj.endDate) ? (
-                          <Text style={styles.itemMeta}>
-                            {formatResumeDate(proj.startDate)}
-                            {proj.endDate ? ` - ${formatResumeDate(proj.endDate)}` : ''}
+                    <View
+                      key={proj.id}
+                      style={{ marginBottom: projIdx === projects.length - 1 ? 0 : 8 }}
+                    >
+                      <View wrap={false}>
+                        {projIdx === 0 ? (
+                          <Text style={headingStyle}>
+                            {isMinimal ? 'Projects' : 'Key Projects'}
+                          </Text>
+                        ) : null}
+                        <View style={styles.rowBetween}>
+                          <Text style={[styles.itemTitle, styles.rowTitleLeft]}>
+                            {sanitizePdfText(proj.title)}
+                          </Text>
+                          {(proj.startDate || proj.endDate) ? (
+                            <Text style={[styles.itemMeta, styles.rowDateRight]}>
+                              {formatResumeDate(proj.startDate)}
+                              {proj.endDate ? ` - ${formatResumeDate(proj.endDate)}` : ''}
+                            </Text>
+                          ) : null}
+                        </View>
+                        {proj.description ? (
+                          <Text style={[styles.bodyText, { marginBottom: 2 }]}>
+                            {sanitizePdfText(proj.description)}
                           </Text>
                         ) : null}
                       </View>
-                      {proj.description ? (
-                        <Text style={[styles.bodyText, { marginBottom: 2 }]}>
-                          {sanitizePdfText(proj.description)}
-                        </Text>
-                      ) : null}
                       {proj.technologies.length > 0 ? (
                         <Text style={styles.itemMeta}>
                           Stack: {proj.technologies.map((t) => sanitizePdfText(t)).join(' • ')}
                         </Text>
                       ) : null}
                       {(live || git) ? (
-                        <View style={{ flexDirection: 'row', gap: 10, marginTop: 2 }}>
+                        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 2 }}>
                           {live ? (
                             <Link src={live} style={[styles.link, { fontSize: sz.meta }]}>
                               Live: {sanitizePdfText(proj.liveUrl)}
@@ -856,22 +1028,26 @@ export const ResumePDFDocument: React.FC<ResumePDFDocumentProps> = ({ data }) =>
           if (section.id === 'education' && education.length > 0) {
             return (
               <View key={section.id} style={styles.sectionBlock}>
-                <Text style={headingStyle} minPresenceAhead={75}>
-                  Education
-                </Text>
-                {education.map((edu) => (
-                  <View key={edu.id} wrap={false} style={[styles.rowBetween, { marginBottom: 6 }]}>
-                    <View style={{ flex: 1, paddingRight: 8 }}>
-                      <Text style={styles.itemTitle}>{sanitizePdfText(edu.degree)}</Text>
-                      <Text style={styles.itemMeta}>
-                        {sanitizePdfText(edu.institution)}
-                        {edu.location ? ` • ${sanitizePdfText(edu.location)}` : ''}
-                        {edu.honors ? ` • ${sanitizePdfText(edu.honors)}` : ''}
-                      </Text>
-                    </View>
-                    <View style={{ alignItems: 'flex-end' }}>
-                      <Text style={styles.itemMeta}>{sanitizePdfText(edu.graduationYear)}</Text>
-                      {edu.gpa ? <Text style={styles.itemMeta}>GPA: {sanitizePdfText(edu.gpa)}</Text> : null}
+                {education.map((edu, eduIdx) => (
+                  <View
+                    key={edu.id}
+                    wrap={false}
+                    style={{ marginBottom: eduIdx === education.length - 1 ? 0 : 6 }}
+                  >
+                    {eduIdx === 0 ? <Text style={headingStyle}>Education</Text> : null}
+                    <View style={styles.rowBetween}>
+                      <View style={{ flex: 1, minWidth: 0, paddingRight: 8 }}>
+                        <Text style={styles.itemTitle}>{sanitizePdfText(edu.degree)}</Text>
+                        <Text style={styles.itemMeta}>
+                          {sanitizePdfText(edu.institution)}
+                          {edu.location ? ` • ${sanitizePdfText(edu.location)}` : ''}
+                          {edu.honors ? ` • ${sanitizePdfText(edu.honors)}` : ''}
+                        </Text>
+                      </View>
+                      <View style={{ alignItems: 'flex-end', flexShrink: 0 }}>
+                        <Text style={styles.itemMeta}>{sanitizePdfText(edu.graduationYear)}</Text>
+                        {edu.gpa ? <Text style={styles.itemMeta}>GPA: {sanitizePdfText(edu.gpa)}</Text> : null}
+                      </View>
                     </View>
                   </View>
                 ))}
@@ -880,34 +1056,44 @@ export const ResumePDFDocument: React.FC<ResumePDFDocumentProps> = ({ data }) =>
           }
           if (section.id === 'skills' && hasSkills) {
             return (
-              <View key={section.id} style={styles.sectionBlock} wrap={false}>
-                <Text style={headingStyle}>
-                  {variant === 'business-professional' ? 'Core Competencies' : 'Skills'}
-                </Text>
+              <View key={section.id} style={styles.sectionBlock}>
                 {skills.mode === 'simple' ? (
-                  <Text style={styles.bodyText}>
-                    {skills.simple.map((s) => sanitizePdfText(s)).join(' • ')}
-                  </Text>
-                ) : (
-                  skills.categorized.map((cat) => (
-                    <Text key={cat.id} style={[styles.bodyText, { marginBottom: 2 }]}>
-                      <Text style={{ fontWeight: 700 }}>{sanitizePdfText(cat.name)}: </Text>
-                      {cat.skills.map((s) => sanitizePdfText(s)).join(', ')}
+                  <View wrap={false}>
+                    <Text style={headingStyle}>
+                      {variant === 'business-professional' ? 'Core Competencies' : 'Skills'}
                     </Text>
-                  ))
+                    <Text style={styles.bodyText}>
+                      {skills.simple.map((s) => sanitizePdfText(s)).join(' • ')}
+                    </Text>
+                  </View>
+                ) : (
+                  <>
+                    {skills.categorized.map((cat, catIdx) => (
+                      <View key={cat.id} wrap={false} style={{ marginBottom: 2 }}>
+                        {catIdx === 0 ? (
+                          <Text style={headingStyle}>
+                            {variant === 'business-professional' ? 'Core Competencies' : 'Skills'}
+                          </Text>
+                        ) : null}
+                        <Text style={styles.bodyText}>
+                          <Text style={{ fontWeight: 700 }}>{sanitizePdfText(cat.name)}: </Text>
+                          {cat.skills.map((s) => sanitizePdfText(s)).join(', ')}
+                        </Text>
+                      </View>
+                    ))}
+                  </>
                 )}
               </View>
             );
           }
           if (section.id === 'custom' && customSections.some((cs) => cs.visible)) {
-            return (
-              <View key={section.id}>
-                {customSections.filter((cs) => cs.visible).map((cs) => renderCustom(cs, headingStyle))}
-              </View>
-            );
+            return customSections
+              .filter((cs) => cs.visible)
+              .map((cs) => renderCustom(cs, headingStyle));
           }
           return null;
-        })}
+        })
+        )}
       </>
     );
   };
@@ -980,7 +1166,7 @@ export const ResumePDFDocument: React.FC<ResumePDFDocumentProps> = ({ data }) =>
     return (
       <View style={{ flexDirection: 'row', width: '100%' }}>
         {/* Left Sidebar Content (34%) */}
-        <View style={{ width: '34%', paddingHorizontal: 20, paddingTop: 2 }}>
+        <View style={{ width: '34%', minWidth: 0, paddingHorizontal: 20, paddingTop: 2 }}>
           {/* Circular Portrait or Monogram */}
           <View style={{ alignItems: 'center', marginBottom: 16 }}>
             {personalInfo.profileImage ? (
@@ -1022,7 +1208,7 @@ export const ResumePDFDocument: React.FC<ResumePDFDocumentProps> = ({ data }) =>
               {personalInfo.phone ? (
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                   <PdfIcon name="phone" color="#ffffff" size={8.5} />
-                  <Text style={{ color: '#f1f5f9', fontSize: sz.meta, flex: 1 }}>
+                  <Text style={{ color: '#f1f5f9', fontSize: sz.meta, flex: 1, minWidth: 0 }}>
                     {sanitizePdfText(personalInfo.phone)}
                   </Text>
                 </View>
@@ -1032,7 +1218,7 @@ export const ResumePDFDocument: React.FC<ResumePDFDocumentProps> = ({ data }) =>
                   <PdfIcon name="mail" color="#ffffff" size={8.5} />
                   <Link
                     src={`mailto:${personalInfo.email.trim()}`}
-                    style={{ color: '#f1f5f9', fontSize: sz.meta, textDecoration: 'none', flex: 1 }}
+                    style={{ color: '#f1f5f9', fontSize: sz.meta, textDecoration: 'none', flex: 1, minWidth: 0 }}
                   >
                     {sanitizePdfText(personalInfo.email)}
                   </Link>
@@ -1041,7 +1227,7 @@ export const ResumePDFDocument: React.FC<ResumePDFDocumentProps> = ({ data }) =>
               {personalInfo.location ? (
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                   <PdfIcon name="mapPin" color="#ffffff" size={8.5} />
-                  <Text style={{ color: '#f1f5f9', fontSize: sz.meta, flex: 1 }}>
+                  <Text style={{ color: '#f1f5f9', fontSize: sz.meta, flex: 1, minWidth: 0 }}>
                     {sanitizePdfText(personalInfo.location)}
                   </Text>
                 </View>
@@ -1082,85 +1268,117 @@ export const ResumePDFDocument: React.FC<ResumePDFDocumentProps> = ({ data }) =>
             </View>
           </View>
 
-          {/* Education & Skills */}
-          {visibleSections
-            .filter((s) => ['education', 'skills'].includes(s.id))
-            .map((section) => {
-              if (section.id === 'education' && education.length > 0) {
-                return (
-                  <View key={section.id} style={{ marginBottom: 14 }}>
-                    <View minPresenceAhead={70}>{SidebarBadgeHeader('education', 'Education')}</View>
-                    {education.map((edu) => (
-                      <View key={edu.id} wrap={false} style={{ marginBottom: 7 }}>
-                        <Text style={{ color: '#ffffff', fontWeight: 700, fontSize: sz.meta }}>
-                          {sanitizePdfText(edu.institution)}
-                        </Text>
-                        <Text style={{ color: '#e2e8f0', fontSize: sz.meta, lineHeight: 1.3 }}>
-                          {sanitizePdfText(edu.degree)}
-                        </Text>
-                        <Text style={{ color: '#cbd5e1', fontSize: sz.meta - 0.5 }}>
-                          {sanitizePdfText(edu.graduationYear)}
-                          {edu.gpa ? ` • GPA: ${sanitizePdfText(edu.gpa)}` : ''}
-                        </Text>
-                      </View>
-                    ))}
-                  </View>
-                );
-              }
-              if (section.id === 'skills' && hasSkills) {
-                return (
-                  <View key={section.id} style={{ marginBottom: 14 }} wrap={false}>
-                    {SidebarBadgeHeader('skills', 'Skills')}
-                    {skills.mode === 'simple' ? (
-                      skills.simple.map((skill, idx) => (
-                        <Text
-                          key={`${skill}-${idx}`}
-                          style={{ color: '#f1f5f9', fontSize: sz.meta, marginBottom: 2.5 }}
+          {/* Education, Skills & Left Custom */}
+          {renderSectionList([
+            ...visibleSections
+              .filter((s) => ['education', 'skills'].includes(s.id))
+              .map((section) => {
+                if (section.id === 'education' && education.length > 0) {
+                  return (
+                    <View key={section.id} style={{ marginBottom: 11 }}>
+                      {education.map((edu, eduIdx) => (
+                        <View
+                          key={edu.id}
+                          wrap={false}
+                          style={{ marginBottom: eduIdx === education.length - 1 ? 0 : 6 }}
                         >
-                          • {sanitizePdfText(skill)}
-                        </Text>
-                      ))
-                    ) : (
-                      skills.categorized.map((cat) => (
-                        <View key={cat.id} style={{ marginBottom: 5 }}>
+                          {eduIdx === 0 ? SidebarBadgeHeader('education', 'Education') : null}
                           <Text style={{ color: '#ffffff', fontWeight: 700, fontSize: sz.meta }}>
-                            {sanitizePdfText(cat.name)}
+                            {sanitizePdfText(edu.institution)}
                           </Text>
-                          <Text style={{ color: '#e2e8f0', fontSize: sz.meta - 0.3, lineHeight: 1.35 }}>
-                            {cat.skills.map((s) => sanitizePdfText(s)).join(' • ')}
+                          <Text style={{ color: '#e2e8f0', fontSize: sz.meta, lineHeight: 1.3 }}>
+                            {sanitizePdfText(edu.degree)}
+                          </Text>
+                          <Text style={{ color: '#cbd5e1', fontSize: sz.meta - 0.5 }}>
+                            {sanitizePdfText(edu.graduationYear)}
+                            {edu.gpa ? ` • GPA: ${sanitizePdfText(edu.gpa)}` : ''}
                           </Text>
                         </View>
-                      ))
-                    )}
-                  </View>
-                );
-              }
-              return null;
-            })}
-
-          {leftCustom.map((cs) => (
-            <View key={cs.id} style={{ marginBottom: 12 }} wrap={false}>
-              {SidebarBadgeHeader('award', cs.title)}
-              {cs.type === 'bullets' ? (
-                parseBulletPoints(cs.content).map((pt, idx) => (
-                  <Text
-                    key={idx}
-                    style={{ color: '#f1f5f9', fontSize: sz.meta, marginBottom: 2.5, lineHeight: 1.35 }}
-                  >
-                    • {sanitizePdfText(pt)}
-                  </Text>
-                ))
-              ) : (
-                <Text style={{ color: '#f1f5f9', fontSize: sz.meta, lineHeight: 1.35 }}>
-                  {sanitizePdfText(cs.content)}
-                </Text>
-              )}
-            </View>
-          ))}
+                      ))}
+                    </View>
+                  );
+                }
+                if (section.id === 'skills' && hasSkills) {
+                  return (
+                    <View key={section.id} style={{ marginBottom: 11 }}>
+                      {skills.mode === 'simple' ? (
+                        <>
+                          {skills.simple.length > 0 ? (
+                            <View wrap={false}>
+                              {SidebarBadgeHeader('skills', 'Skills')}
+                              <Text style={{ color: '#f1f5f9', fontSize: sz.meta, marginBottom: 2.5 }}>
+                                • {sanitizePdfText(skills.simple[0])}
+                              </Text>
+                            </View>
+                          ) : null}
+                          {skills.simple.slice(1).map((skill, idx) => (
+                            <Text
+                              key={`${skill}-${idx}`}
+                              style={{ color: '#f1f5f9', fontSize: sz.meta, marginBottom: 2.5 }}
+                            >
+                              • {sanitizePdfText(skill)}
+                            </Text>
+                          ))}
+                        </>
+                      ) : (
+                        skills.categorized.map((cat, catIdx) => (
+                          <View key={cat.id} wrap={false} style={{ marginBottom: 5 }}>
+                            {catIdx === 0 ? SidebarBadgeHeader('skills', 'Skills') : null}
+                            <Text style={{ color: '#ffffff', fontWeight: 700, fontSize: sz.meta }}>
+                              {sanitizePdfText(cat.name)}
+                            </Text>
+                            <Text style={{ color: '#e2e8f0', fontSize: sz.meta - 0.3, lineHeight: 1.35 }}>
+                              {cat.skills.map((s) => sanitizePdfText(s)).join(' • ')}
+                            </Text>
+                          </View>
+                        ))
+                      )}
+                    </View>
+                  );
+                }
+                return null;
+              }),
+            ...leftCustom.map((cs) => {
+              const pts = cs.type === 'bullets' ? parseBulletPoints(cs.content) : [];
+              return (
+                <View key={cs.id} style={{ marginBottom: 10 }}>
+                  {cs.type === 'bullets' ? (
+                    <>
+                      <View wrap={false}>
+                        {SidebarBadgeHeader('award', cs.title)}
+                        {pts.length > 0 ? (
+                          <Text
+                            style={{ color: '#f1f5f9', fontSize: sz.meta, marginBottom: 2.5, lineHeight: 1.35 }}
+                          >
+                            • {sanitizePdfText(pts[0])}
+                          </Text>
+                        ) : null}
+                      </View>
+                      {pts.slice(1).map((pt, idx) => (
+                        <Text
+                          key={idx}
+                          style={{ color: '#f1f5f9', fontSize: sz.meta, marginBottom: 2.5, lineHeight: 1.35 }}
+                        >
+                          • {sanitizePdfText(pt)}
+                        </Text>
+                      ))}
+                    </>
+                  ) : (
+                    <View wrap={cs.content.length <= 400}>
+                      {SidebarBadgeHeader('award', cs.title)}
+                      <Text style={{ color: '#f1f5f9', fontSize: sz.meta, lineHeight: 1.35 }}>
+                        {sanitizePdfText(cs.content)}
+                      </Text>
+                    </View>
+                  )}
+                </View>
+              );
+            }),
+          ])}
         </View>
 
         {/* Right Main White Column (66%) */}
-        <View style={{ width: '66%', paddingHorizontal: 26, paddingTop: 4 }}>
+        <View style={{ width: '66%', minWidth: 0, paddingHorizontal: 26, paddingTop: 4 }}>
           <View style={{ marginBottom: 16 }}>
             <Text
               style={{
@@ -1186,127 +1404,193 @@ export const ResumePDFDocument: React.FC<ResumePDFDocumentProps> = ({ data }) =>
             </Text>
           </View>
 
-          {visibleSections
-            .filter((s) => ['summary', 'experience', 'projects'].includes(s.id))
-            .map((section) => {
-              if (section.id === 'summary' && summary) {
-                return (
-                  <View key={section.id} style={{ marginBottom: 14 }} wrap={false}>
-                    {MainBadgeHeader('user', 'About Me')}
-                    <Text style={[styles.bodyText, { color: secondary }]}>
-                      {sanitizePdfText(summary)}
-                    </Text>
-                  </View>
-                );
-              }
-              if (section.id === 'experience' && experience.length > 0) {
-                return (
-                  <View key={section.id} style={{ marginBottom: 14 }}>
-                    <View minPresenceAhead={95}>{MainBadgeHeader('briefcase', 'Experience')}</View>
-                    <View
-                      style={{
-                        borderLeftWidth: 1.2,
-                        borderLeftColor: hexToRgba(primary, 0.35),
-                        marginLeft: 8,
-                        paddingLeft: 14,
-                      }}
-                    >
-                      {experience.map((exp) => {
-                        const points = exp.bulletPoints.map((p) => p.trim()).filter(Boolean);
-                        return (
-                          <View key={exp.id} wrap={false} style={{ marginBottom: 10, position: 'relative' }}>
+          {renderSectionList([
+            ...visibleSections
+              .filter((s) => ['summary', 'experience', 'projects'].includes(s.id))
+              .map((section) => {
+                if (section.id === 'summary' && summary) {
+                  return (
+                    <View key={section.id} style={{ marginBottom: 11 }} wrap={summary.length <= 500}>
+                      {MainBadgeHeader('user', 'About Me')}
+                      <Text style={[styles.bodyText, { color: secondary }]}>
+                        {sanitizePdfText(summary)}
+                      </Text>
+                    </View>
+                  );
+                }
+                if (section.id === 'experience' && experience.length > 0) {
+                  const railStyle = {
+                    borderLeftWidth: 1.2,
+                    borderLeftColor: hexToRgba(primary, 0.35),
+                    marginLeft: 8,
+                    paddingLeft: 14,
+                  };
+                  const renderNavyExpHeader = (exp: (typeof experience)[number], firstBullet: string[]) => (
+                    <View wrap={false} style={{ position: 'relative' }}>
+                      <View
+                        style={{
+                          position: 'absolute',
+                          left: -17.5,
+                          top: 3.5,
+                          width: 6,
+                          height: 6,
+                          borderRadius: 3,
+                          backgroundColor: primary,
+                        }}
+                      />
+                      <View style={styles.rowBetween}>
+                        <Text style={[styles.itemTitle, styles.rowTitleLeft]}>
+                          {sanitizePdfText(exp.jobTitle)}
+                        </Text>
+                        <Text style={[styles.itemMeta, styles.rowDateRight]}>
+                          {formatResumeDate(exp.startDate)} -{' '}
+                          {exp.current ? 'Present' : formatResumeDate(exp.endDate)}
+                        </Text>
+                      </View>
+                      <Text style={[styles.itemSubtitle, { fontStyle: 'italic', marginBottom: 2.5 }]}>
+                        {sanitizePdfText(exp.company)}
+                        {exp.location ? ` • ${sanitizePdfText(exp.location)}` : ''}
+                      </Text>
+                      {exp.description ? (
+                        <Text style={[styles.bodyText, { marginBottom: 2 }]}>
+                          {sanitizePdfText(exp.description)}
+                        </Text>
+                      ) : null}
+                      {firstBullet.length > 0 ? renderBullets(firstBullet, false) : null}
+                    </View>
+                  );
+
+                  const firstExp = experience[0];
+                  const firstPoints = firstExp.bulletPoints.map((p) => p.trim()).filter(Boolean);
+                  const firstHasDesc = Boolean(firstExp.description);
+                  const firstFirstBullet = !firstHasDesc && firstPoints.length > 0 ? [firstPoints[0]] : [];
+                  const firstRestBullets =
+                    !firstHasDesc && firstPoints.length > 1
+                      ? firstPoints.slice(1)
+                      : firstHasDesc
+                      ? firstPoints
+                      : [];
+
+                  return (
+                    <View key={section.id} style={{ marginBottom: 11 }}>
+                      <View wrap={false}>
+                        {MainBadgeHeader('briefcase', 'Experience')}
+                        <View
+                          style={{
+                            ...railStyle,
+                            marginBottom: firstRestBullets.length === 0 && experience.length > 1 ? 9 : 0,
+                          }}
+                        >
+                          {renderNavyExpHeader(firstExp, firstFirstBullet)}
+                        </View>
+                      </View>
+                      <View style={railStyle}>
+                        {firstRestBullets.length > 0 ? (
+                          <View style={{ marginBottom: experience.length > 1 ? 9 : 0 }}>
+                            {renderBullets(firstRestBullets)}
+                          </View>
+                        ) : null}
+                        {experience.slice(1).map((exp, expIdx) => {
+                          const points = exp.bulletPoints.map((p) => p.trim()).filter(Boolean);
+                          const hasDesc = Boolean(exp.description);
+                          const firstBullet = !hasDesc && points.length > 0 ? [points[0]] : [];
+                          const remainingBullets =
+                            !hasDesc && points.length > 1 ? points.slice(1) : hasDesc ? points : [];
+                          return (
                             <View
+                              key={exp.id}
                               style={{
-                                position: 'absolute',
-                                left: -17.5,
-                                top: 3.5,
-                                width: 6,
-                                height: 6,
-                                borderRadius: 3,
-                                backgroundColor: primary,
+                                marginBottom: expIdx === experience.length - 2 ? 0 : 9,
                               }}
-                            />
-                            <View style={styles.rowBetween}>
-                              <Text style={styles.itemTitle}>{sanitizePdfText(exp.jobTitle)}</Text>
-                              <Text style={styles.itemMeta}>
-                                {formatResumeDate(exp.startDate)} -{' '}
-                                {exp.current ? 'Present' : formatResumeDate(exp.endDate)}
-                              </Text>
+                            >
+                              {renderNavyExpHeader(exp, firstBullet)}
+                              {remainingBullets.length > 0 ? renderBullets(remainingBullets) : null}
                             </View>
-                            <Text style={[styles.itemSubtitle, { fontStyle: 'italic', marginBottom: 2.5 }]}>
-                              {sanitizePdfText(exp.company)}
-                              {exp.location ? ` • ${sanitizePdfText(exp.location)}` : ''}
-                            </Text>
-                            {exp.description ? (
-                              <Text style={[styles.bodyText, { marginBottom: 2 }]}>
-                                {sanitizePdfText(exp.description)}
+                          );
+                        })}
+                      </View>
+                    </View>
+                  );
+                }
+                if (section.id === 'projects' && projects.length > 0) {
+                  return (
+                    <View key={section.id} style={{ marginBottom: 11 }}>
+                      {projects.map((proj, projIdx) => {
+                        const live = normalizeUrl(proj.liveUrl);
+                        const git = normalizeUrl(proj.githubUrl);
+                        return (
+                          <View
+                            key={proj.id}
+                            style={{
+                              marginBottom: projIdx === projects.length - 1 ? 0 : 8,
+                            }}
+                          >
+                            <View wrap={false}>
+                              {projIdx === 0 ? MainBadgeHeader('projects', 'Projects') : null}
+                              <View style={styles.rowBetween}>
+                                <Text style={[styles.itemTitle, styles.rowTitleLeft]}>
+                                  {sanitizePdfText(proj.title)}
+                                </Text>
+                                {(proj.startDate || proj.endDate) ? (
+                                  <Text style={[styles.itemMeta, styles.rowDateRight]}>
+                                    {formatResumeDate(proj.startDate)}
+                                    {proj.endDate ? ` - ${formatResumeDate(proj.endDate)}` : ''}
+                                  </Text>
+                                ) : null}
+                              </View>
+                              {proj.description ? (
+                                <Text style={styles.bodyText}>{sanitizePdfText(proj.description)}</Text>
+                              ) : null}
+                            </View>
+                            {proj.technologies.length > 0 ? (
+                              <Text style={[styles.itemMeta, { fontStyle: 'italic' }]}>
+                                {proj.technologies.map((t) => sanitizePdfText(t)).join(' • ')}
                               </Text>
                             ) : null}
-                            {points.length > 0 ? renderBullets(points) : null}
+                            {(live || git) ? (
+                              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 2 }}>
+                                {live ? (
+                                  <Link src={live} style={[styles.link, { fontSize: sz.meta }]}>
+                                    Live Demo
+                                  </Link>
+                                ) : null}
+                                {git ? (
+                                  <Link src={git} style={[styles.link, { fontSize: sz.meta }]}>
+                                    Source Code
+                                  </Link>
+                                ) : null}
+                              </View>
+                            ) : null}
                           </View>
                         );
                       })}
                     </View>
-                  </View>
-                );
-              }
-              if (section.id === 'projects' && projects.length > 0) {
-                return (
-                  <View key={section.id} style={{ marginBottom: 14 }}>
-                    <View minPresenceAhead={85}>{MainBadgeHeader('projects', 'Projects')}</View>
-                    {projects.map((proj) => {
-                      const live = normalizeUrl(proj.liveUrl);
-                      const git = normalizeUrl(proj.githubUrl);
-                      return (
-                        <View key={proj.id} wrap={false} style={styles.itemBlock}>
-                          <View style={styles.rowBetween}>
-                            <Text style={styles.itemTitle}>{sanitizePdfText(proj.title)}</Text>
-                            {(proj.startDate || proj.endDate) ? (
-                              <Text style={styles.itemMeta}>
-                                {formatResumeDate(proj.startDate)}
-                                {proj.endDate ? ` - ${formatResumeDate(proj.endDate)}` : ''}
-                              </Text>
-                            ) : null}
-                          </View>
-                          <Text style={styles.bodyText}>{sanitizePdfText(proj.description)}</Text>
-                          {proj.technologies.length > 0 ? (
-                            <Text style={[styles.itemMeta, { fontStyle: 'italic' }]}>
-                              {proj.technologies.map((t) => sanitizePdfText(t)).join(' • ')}
-                            </Text>
-                          ) : null}
-                          {(live || git) ? (
-                            <View style={{ flexDirection: 'row', gap: 10, marginTop: 2 }}>
-                              {live ? (
-                                <Link src={live} style={[styles.link, { fontSize: sz.meta }]}>
-                                  Live Demo
-                                </Link>
-                              ) : null}
-                              {git ? (
-                                <Link src={git} style={[styles.link, { fontSize: sz.meta }]}>
-                                  Source Code
-                                </Link>
-                              ) : null}
-                            </View>
-                          ) : null}
-                        </View>
-                      );
-                    })}
-                  </View>
-                );
-              }
-              return null;
-            })}
-
-          {rightCustom.map((cs) => (
-            <View key={cs.id} style={{ marginBottom: 12 }} wrap={false}>
-              {MainBadgeHeader('award', cs.title)}
-              {cs.type === 'bullets' ? (
-                renderBullets(parseBulletPoints(cs.content))
-              ) : (
-                <Text style={styles.bodyText}>{sanitizePdfText(cs.content)}</Text>
-              )}
-            </View>
-          ))}
+                  );
+                }
+                return null;
+              }),
+            ...rightCustom.map((cs) => {
+              const pts = cs.type === 'bullets' ? parseBulletPoints(cs.content) : [];
+              return (
+                <View key={cs.id} style={{ marginBottom: 10 }}>
+                  {cs.type === 'bullets' ? (
+                    <>
+                      <View wrap={false}>
+                        {MainBadgeHeader('award', cs.title)}
+                        {pts.length > 0 ? renderBullets([pts[0]], false) : null}
+                      </View>
+                      {pts.length > 1 ? renderBullets(pts.slice(1)) : null}
+                    </>
+                  ) : (
+                    <View wrap={cs.content.length <= 450}>
+                      {MainBadgeHeader('award', cs.title)}
+                      <Text style={styles.bodyText}>{sanitizePdfText(cs.content)}</Text>
+                    </View>
+                  )}
+                </View>
+              );
+            }),
+          ])}
         </View>
       </View>
     );
@@ -1346,7 +1630,7 @@ export const ResumePDFDocument: React.FC<ResumePDFDocumentProps> = ({ data }) =>
     return (
       <View style={{ flexDirection: 'row', width: '100%' }}>
         {/* Left Forest Sidebar (34%) */}
-        <View style={{ width: '34%' }}>
+        <View style={{ width: '34%', minWidth: 0 }}>
           {/* Top Tinted Photo Band touching top edge */}
           <View
             style={{
@@ -1408,7 +1692,7 @@ export const ResumePDFDocument: React.FC<ResumePDFDocumentProps> = ({ data }) =>
                 {personalInfo.phone ? (
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                     <PdfIcon name="phone" color="#ffffff" size={8.5} />
-                    <Text style={{ color: '#f1f5f9', fontSize: sz.meta, flex: 1 }}>
+                    <Text style={{ color: '#f1f5f9', fontSize: sz.meta, flex: 1, minWidth: 0 }}>
                       {sanitizePdfText(personalInfo.phone)}
                     </Text>
                   </View>
@@ -1418,7 +1702,7 @@ export const ResumePDFDocument: React.FC<ResumePDFDocumentProps> = ({ data }) =>
                     <PdfIcon name="mail" color="#ffffff" size={8.5} />
                     <Link
                       src={`mailto:${personalInfo.email.trim()}`}
-                      style={{ color: '#f1f5f9', fontSize: sz.meta, textDecoration: 'none', flex: 1 }}
+                      style={{ color: '#f1f5f9', fontSize: sz.meta, textDecoration: 'none', flex: 1, minWidth: 0 }}
                     >
                       {sanitizePdfText(personalInfo.email)}
                     </Link>
@@ -1427,7 +1711,7 @@ export const ResumePDFDocument: React.FC<ResumePDFDocumentProps> = ({ data }) =>
                 {(normalizeUrl(personalInfo.linkedin) || normalizeUrl(personalInfo.website) || normalizeUrl(personalInfo.github)) ? (
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                     <PdfIcon name="globe" color="#ffffff" size={8.5} />
-                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4, flex: 1 }}>
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4, flex: 1, minWidth: 0 }}>
                       {normalizeUrl(personalInfo.linkedin) ? (
                         <Link
                           src={normalizeUrl(personalInfo.linkedin)!}
@@ -1458,7 +1742,7 @@ export const ResumePDFDocument: React.FC<ResumePDFDocumentProps> = ({ data }) =>
                 {personalInfo.location ? (
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                     <PdfIcon name="mapPin" color="#ffffff" size={8.5} />
-                    <Text style={{ color: '#f1f5f9', fontSize: sz.meta, flex: 1 }}>
+                    <Text style={{ color: '#f1f5f9', fontSize: sz.meta, flex: 1, minWidth: 0 }}>
                       {sanitizePdfText(personalInfo.location)}
                     </Text>
                   </View>
@@ -1466,85 +1750,127 @@ export const ResumePDFDocument: React.FC<ResumePDFDocumentProps> = ({ data }) =>
               </View>
             </View>
 
-            {/* Key Skills */}
-            {sections.find((s) => s.id === 'skills')?.visible !== false && hasSkills ? (
-              <View style={{ marginBottom: 16 }} wrap={false}>
-                <Text
-                  style={{
-                    color: '#ffffff',
-                    fontWeight: 700,
-                    fontSize: sz.sectionTitle - 0.5,
-                    textTransform: 'uppercase',
-                    letterSpacing: 0.5,
-                    marginBottom: 8,
-                  }}
-                >
-                  Key Skills
-                </Text>
-                {skills.mode === 'simple' ? (
-                  skills.simple.map((skill, idx) => (
-                    <Text
-                      key={`${skill}-${idx}`}
-                      style={{ color: '#f1f5f9', fontSize: sz.meta, marginBottom: 3 }}
-                    >
-                      • {sanitizePdfText(skill)}
-                    </Text>
-                  ))
-                ) : (
-                  skills.categorized.map((cat) => (
-                    <View key={cat.id} style={{ marginBottom: 6 }}>
-                      <Text style={{ color: '#ffffff', fontWeight: 700, fontSize: sz.meta }}>
-                        {sanitizePdfText(cat.name)}
-                      </Text>
-                      {cat.skills.map((skill, idx) => (
+            {/* Key Skills & Left Custom */}
+            {renderSectionList([
+              sections.find((s) => s.id === 'skills')?.visible !== false && hasSkills ? (
+                <View key="skills-left" style={{ marginBottom: 12 }}>
+                  {skills.mode === 'simple' ? (
+                    <>
+                      {skills.simple.length > 0 ? (
+                        <View wrap={false}>
+                          <Text
+                            style={{
+                              color: '#ffffff',
+                              fontWeight: 700,
+                              fontSize: sz.sectionTitle - 0.5,
+                              textTransform: 'uppercase',
+                              letterSpacing: 0.5,
+                              marginBottom: 8,
+                            }}
+                          >
+                            Key Skills
+                          </Text>
+                          <Text style={{ color: '#f1f5f9', fontSize: sz.meta, marginBottom: 3 }}>
+                            • {sanitizePdfText(skills.simple[0])}
+                          </Text>
+                        </View>
+                      ) : null}
+                      {skills.simple.slice(1).map((skill, idx) => (
                         <Text
                           key={`${skill}-${idx}`}
-                          style={{ color: '#e2e8f0', fontSize: sz.meta - 0.2, marginBottom: 1.5 }}
+                          style={{ color: '#f1f5f9', fontSize: sz.meta, marginBottom: 3 }}
                         >
                           • {sanitizePdfText(skill)}
                         </Text>
                       ))}
-                    </View>
-                  ))
-                )}
-              </View>
-            ) : null}
-
-            {leftCustom.map((cs) => (
-              <View key={cs.id} style={{ marginBottom: 14 }} wrap={false}>
-                <Text
-                  style={{
-                    color: '#ffffff',
-                    fontWeight: 700,
-                    fontSize: sz.sectionTitle - 0.5,
-                    textTransform: 'uppercase',
-                    letterSpacing: 0.5,
-                    marginBottom: 6,
-                  }}
-                >
-                  {sanitizePdfText(cs.title)}
-                </Text>
-                {cs.type === 'bullets' ? (
-                  parseBulletPoints(cs.content).map((pt, idx) => (
-                    <Text
-                      key={idx}
-                      style={{ color: '#f1f5f9', fontSize: sz.meta, marginBottom: 2.5 }}
-                    >
-                      • {sanitizePdfText(pt)}
-                    </Text>
-                  ))
-                ) : (
-                  <Text style={{ color: '#f1f5f9', fontSize: sz.meta, lineHeight: 1.35 }}>
-                    {sanitizePdfText(cs.content)}
+                    </>
+                  ) : (
+                    skills.categorized.map((cat, catIdx) => (
+                      <View key={cat.id} wrap={false} style={{ marginBottom: 6 }}>
+                        {catIdx === 0 ? (
+                          <Text
+                            style={{
+                              color: '#ffffff',
+                              fontWeight: 700,
+                              fontSize: sz.sectionTitle - 0.5,
+                              textTransform: 'uppercase',
+                              letterSpacing: 0.5,
+                              marginBottom: 8,
+                            }}
+                          >
+                            Key Skills
+                          </Text>
+                        ) : null}
+                        <Text style={{ color: '#ffffff', fontWeight: 700, fontSize: sz.meta }}>
+                          {sanitizePdfText(cat.name)}
+                        </Text>
+                        {cat.skills.map((skill, idx) => (
+                          <Text
+                            key={`${skill}-${idx}`}
+                            style={{ color: '#e2e8f0', fontSize: sz.meta - 0.2, marginBottom: 1.5 }}
+                          >
+                            • {sanitizePdfText(skill)}
+                          </Text>
+                        ))}
+                      </View>
+                    ))
+                  )}
+                </View>
+              ) : null,
+              ...leftCustom.map((cs) => {
+                const pts = cs.type === 'bullets' ? parseBulletPoints(cs.content) : [];
+                const customTitle = (
+                  <Text
+                    style={{
+                      color: '#ffffff',
+                      fontWeight: 700,
+                      fontSize: sz.sectionTitle - 0.5,
+                      textTransform: 'uppercase',
+                      letterSpacing: 0.5,
+                      marginBottom: 6,
+                    }}
+                  >
+                    {sanitizePdfText(cs.title)}
                   </Text>
-                )}
-              </View>
-            ))}
+                );
+                return (
+                  <View key={cs.id} style={{ marginBottom: 12 }}>
+                    {cs.type === 'bullets' ? (
+                      <>
+                        <View wrap={false}>
+                          {customTitle}
+                          {pts.length > 0 ? (
+                            <Text style={{ color: '#f1f5f9', fontSize: sz.meta, marginBottom: 2.5 }}>
+                              • {sanitizePdfText(pts[0])}
+                            </Text>
+                          ) : null}
+                        </View>
+                        {pts.slice(1).map((pt, idx) => (
+                          <Text
+                            key={idx}
+                            style={{ color: '#f1f5f9', fontSize: sz.meta, marginBottom: 2.5 }}
+                          >
+                            • {sanitizePdfText(pt)}
+                          </Text>
+                        ))}
+                      </>
+                    ) : (
+                      <View wrap={cs.content.length <= 400}>
+                        {customTitle}
+                        <Text style={{ color: '#f1f5f9', fontSize: sz.meta, lineHeight: 1.35 }}>
+                          {sanitizePdfText(cs.content)}
+                        </Text>
+                      </View>
+                    )}
+                  </View>
+                );
+              }),
+            ])}
           </View>
         </View>
 
         {/* Right White Column (66%) */}
-        <View style={{ width: '66%', paddingHorizontal: 24, paddingTop: 2 }}>
+        <View style={{ width: '66%', minWidth: 0, paddingHorizontal: 24, paddingTop: 2 }}>
           <View style={{ alignItems: 'center', marginBottom: 14 }}>
             <Text
               style={{
@@ -1585,120 +1911,168 @@ export const ResumePDFDocument: React.FC<ResumePDFDocumentProps> = ({ data }) =>
             ) : null}
           </View>
 
-          {visibleSections
-            .filter((s) => ['experience', 'education', 'projects'].includes(s.id))
-            .map((section) => {
-              if (section.id === 'experience' && experience.length > 0) {
-                return (
-                  <View key={section.id} style={{ marginBottom: 12 }}>
-                    <View minPresenceAhead={95}>{BannerHeading('Professional Experience')}</View>
-                    {experience.map((exp) => {
-                      const points = exp.bulletPoints.map((p) => p.trim()).filter(Boolean);
-                      return (
-                        <View key={exp.id} wrap={false} style={{ marginBottom: 9, paddingHorizontal: 2 }}>
-                          <Text style={styles.itemMeta}>
-                            {formatResumeDate(exp.startDate)} -{' '}
-                            {exp.current ? 'Present' : formatResumeDate(exp.endDate)}
-                          </Text>
-                          <Text style={{ fontSize: sz.subHeading, marginBottom: 2.5 }}>
-                            <Text style={{ fontWeight: 700 }}>{sanitizePdfText(exp.jobTitle)}</Text>
-                            {exp.company ? ` | ${sanitizePdfText(exp.company)}` : ''}
-                            {exp.location ? `, ${sanitizePdfText(exp.location)}` : ''}
-                          </Text>
-                          {exp.description ? (
-                            <Text style={[styles.bodyText, { marginBottom: 2 }]}>
-                              {sanitizePdfText(exp.description)}
-                            </Text>
-                          ) : null}
-                          {points.length > 0 ? renderBullets(points) : null}
-                        </View>
-                      );
-                    })}
-                  </View>
-                );
-              }
-              if (section.id === 'education' && education.length > 0) {
-                return (
-                  <View key={section.id} style={{ marginBottom: 12 }}>
-                    <View minPresenceAhead={75}>{BannerHeading('Education')}</View>
-                    {education.map((edu) => (
-                      <View key={edu.id} wrap={false} style={{ marginBottom: 7, paddingHorizontal: 2 }}>
-                        <Text style={styles.itemTitle}>{sanitizePdfText(edu.degree)}</Text>
-                        <Text style={styles.itemMeta}>
-                          {sanitizePdfText(edu.institution)}
-                          {edu.location ? `, ${sanitizePdfText(edu.location)}` : ''} |{' '}
-                          {sanitizePdfText(edu.graduationYear)}
-                          {edu.gpa ? ` • GPA: ${sanitizePdfText(edu.gpa)}` : ''}
-                        </Text>
-                        {edu.honors ? (
-                          <Text style={[styles.itemMeta, { fontStyle: 'italic' }]}>
-                            {sanitizePdfText(edu.honors)}
-                          </Text>
-                        ) : null}
-                      </View>
-                    ))}
-                  </View>
-                );
-              }
-              if (section.id === 'projects' && projects.length > 0) {
-                return (
-                  <View key={section.id} style={{ marginBottom: 12 }}>
-                    <View minPresenceAhead={85}>{BannerHeading('Projects')}</View>
-                    {projects.map((proj) => {
-                      const live = normalizeUrl(proj.liveUrl);
-                      const git = normalizeUrl(proj.githubUrl);
-                      return (
-                        <View key={proj.id} wrap={false} style={{ marginBottom: 8, paddingHorizontal: 2 }}>
-                          <View style={styles.rowBetween}>
-                            <Text style={styles.itemTitle}>{sanitizePdfText(proj.title)}</Text>
-                            {(proj.startDate || proj.endDate) ? (
+          {renderSectionList([
+            ...visibleSections
+              .filter((s) => ['experience', 'education', 'projects'].includes(s.id))
+              .map((section) => {
+                if (section.id === 'experience' && experience.length > 0) {
+                  return (
+                    <View key={section.id} style={{ marginBottom: 10 }}>
+                      {experience.map((exp, expIdx) => {
+                        const points = exp.bulletPoints.map((p) => p.trim()).filter(Boolean);
+                        const hasDesc = Boolean(exp.description);
+                        const firstBullet = !hasDesc && points.length > 0 ? [points[0]] : [];
+                        const remainingBullets =
+                          !hasDesc && points.length > 1 ? points.slice(1) : hasDesc ? points : [];
+                        return (
+                          <View
+                            key={exp.id}
+                            style={{
+                              marginBottom: expIdx === experience.length - 1 ? 0 : 8,
+                              paddingHorizontal: 2,
+                            }}
+                          >
+                            <View wrap={false}>
+                              {expIdx === 0 ? BannerHeading('Professional Experience') : null}
                               <Text style={styles.itemMeta}>
-                                {formatResumeDate(proj.startDate)}
-                                {proj.endDate ? ` - ${formatResumeDate(proj.endDate)}` : ''}
+                                {formatResumeDate(exp.startDate)} -{' '}
+                                {exp.current ? 'Present' : formatResumeDate(exp.endDate)}
                               </Text>
-                            ) : null}
+                              <Text style={{ fontSize: sz.subHeading, marginBottom: 2.5 }}>
+                                <Text style={{ fontWeight: 700 }}>{sanitizePdfText(exp.jobTitle)}</Text>
+                                {exp.company ? ` | ${sanitizePdfText(exp.company)}` : ''}
+                                {exp.location ? `, ${sanitizePdfText(exp.location)}` : ''}
+                              </Text>
+                              {exp.description ? (
+                                <Text style={[styles.bodyText, { marginBottom: 2 }]}>
+                                  {sanitizePdfText(exp.description)}
+                                </Text>
+                              ) : null}
+                              {firstBullet.length > 0 ? renderBullets(firstBullet, false) : null}
+                            </View>
+                            {remainingBullets.length > 0 ? renderBullets(remainingBullets) : null}
                           </View>
-                          <Text style={styles.bodyText}>{sanitizePdfText(proj.description)}</Text>
-                          {proj.technologies.length > 0 ? (
+                        );
+                      })}
+                    </View>
+                  );
+                }
+                if (section.id === 'education' && education.length > 0) {
+                  return (
+                    <View key={section.id} style={{ marginBottom: 10 }}>
+                      {education.map((edu, eduIdx) => (
+                        <View
+                          key={edu.id}
+                          wrap={false}
+                          style={{
+                            marginBottom: eduIdx === education.length - 1 ? 0 : 6,
+                            paddingHorizontal: 2,
+                          }}
+                        >
+                          {eduIdx === 0 ? BannerHeading('Education') : null}
+                          <Text style={styles.itemTitle}>{sanitizePdfText(edu.degree)}</Text>
+                          <Text style={styles.itemMeta}>
+                            {sanitizePdfText(edu.institution)}
+                            {edu.location ? `, ${sanitizePdfText(edu.location)}` : ''} |{' '}
+                            {sanitizePdfText(edu.graduationYear)}
+                            {edu.gpa ? ` • GPA: ${sanitizePdfText(edu.gpa)}` : ''}
+                          </Text>
+                          {edu.honors ? (
                             <Text style={[styles.itemMeta, { fontStyle: 'italic' }]}>
-                              Technologies: {proj.technologies.map((t) => sanitizePdfText(t)).join(', ')}
+                              {sanitizePdfText(edu.honors)}
                             </Text>
                           ) : null}
-                          {(live || git) ? (
-                            <View style={{ flexDirection: 'row', gap: 10, marginTop: 2 }}>
-                              {live ? (
-                                <Link src={live} style={[styles.link, { fontSize: sz.meta }]}>
-                                  Live Demo
-                                </Link>
-                              ) : null}
-                              {git ? (
-                                <Link src={git} style={[styles.link, { fontSize: sz.meta }]}>
-                                  Source Code
-                                </Link>
+                        </View>
+                      ))}
+                    </View>
+                  );
+                }
+                if (section.id === 'projects' && projects.length > 0) {
+                  return (
+                    <View key={section.id} style={{ marginBottom: 10 }}>
+                      {projects.map((proj, projIdx) => {
+                        const live = normalizeUrl(proj.liveUrl);
+                        const git = normalizeUrl(proj.githubUrl);
+                        return (
+                          <View
+                            key={proj.id}
+                            style={{
+                              marginBottom: projIdx === projects.length - 1 ? 0 : 8,
+                              paddingHorizontal: 2,
+                            }}
+                          >
+                            <View wrap={false}>
+                              {projIdx === 0 ? BannerHeading('Projects') : null}
+                              <View style={styles.rowBetween}>
+                                <Text style={[styles.itemTitle, styles.rowTitleLeft]}>
+                                  {sanitizePdfText(proj.title)}
+                                </Text>
+                                {(proj.startDate || proj.endDate) ? (
+                                  <Text style={[styles.itemMeta, styles.rowDateRight]}>
+                                    {formatResumeDate(proj.startDate)}
+                                    {proj.endDate ? ` - ${formatResumeDate(proj.endDate)}` : ''}
+                                  </Text>
+                                ) : null}
+                              </View>
+                              {proj.description ? (
+                                <Text style={styles.bodyText}>{sanitizePdfText(proj.description)}</Text>
                               ) : null}
                             </View>
-                          ) : null}
+                            {proj.technologies.length > 0 ? (
+                              <Text style={[styles.itemMeta, { fontStyle: 'italic' }]}>
+                                Technologies: {proj.technologies.map((t) => sanitizePdfText(t)).join(', ')}
+                              </Text>
+                            ) : null}
+                            {(live || git) ? (
+                              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 2 }}>
+                                {live ? (
+                                  <Link src={live} style={[styles.link, { fontSize: sz.meta }]}>
+                                    Live Demo
+                                  </Link>
+                                ) : null}
+                                {git ? (
+                                  <Link src={git} style={[styles.link, { fontSize: sz.meta }]}>
+                                    Source Code
+                                  </Link>
+                                ) : null}
+                              </View>
+                            ) : null}
+                          </View>
+                        );
+                      })}
+                    </View>
+                  );
+                }
+                return null;
+              }),
+            ...rightCustom.map((cs) => {
+              const pts = cs.type === 'bullets' ? parseBulletPoints(cs.content) : [];
+              return (
+                <View key={cs.id} style={{ marginBottom: 10 }}>
+                  {cs.type === 'bullets' ? (
+                    <>
+                      <View wrap={false}>
+                        {BannerHeading(cs.title)}
+                        <View style={{ paddingHorizontal: 2 }}>
+                          {pts.length > 0 ? renderBullets([pts[0]], false) : null}
                         </View>
-                      );
-                    })}
-                  </View>
-                );
-              }
-              return null;
-            })}
-
-          {rightCustom.map((cs) => (
-            <View key={cs.id} style={{ marginBottom: 12 }} wrap={false}>
-              {BannerHeading(cs.title)}
-              <View style={{ paddingHorizontal: 2 }}>
-                {cs.type === 'bullets' ? (
-                  renderBullets(parseBulletPoints(cs.content))
-                ) : (
-                  <Text style={styles.bodyText}>{sanitizePdfText(cs.content)}</Text>
-                )}
-              </View>
-            </View>
-          ))}
+                      </View>
+                      {pts.length > 1 ? (
+                        <View style={{ paddingHorizontal: 2 }}>{renderBullets(pts.slice(1))}</View>
+                      ) : null}
+                    </>
+                  ) : (
+                    <View wrap={cs.content.length <= 450}>
+                      {BannerHeading(cs.title)}
+                      <View style={{ paddingHorizontal: 2 }}>
+                        <Text style={styles.bodyText}>{sanitizePdfText(cs.content)}</Text>
+                      </View>
+                    </View>
+                  )}
+                </View>
+              );
+            }),
+          ])}
         </View>
       </View>
     );
