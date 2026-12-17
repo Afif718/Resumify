@@ -1,13 +1,13 @@
 # Resumify — Professional Resume & CV Studio
 
 > **Your Career. Your Story. Your Format.**  
-> **A completely free resume maker and open-source, privacy-first ATS CV studio with direct selectable-text vector PDF downloads—built with React, TypeScript, Vite, Tailwind CSS, and `@react-pdf/renderer`.**
+> **A completely free resume maker and privacy-first ATS CV studio with direct selectable-text vector PDF downloads—built with React, TypeScript, Vite, Tailwind CSS, and `@react-pdf/renderer`.**
 
 [![React](https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=black)](https://react.dev/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Vite](https://img.shields.io/badge/Vite-5-646CFF?logo=vite&logoColor=white)](https://vite.dev/)
 [![TailwindCSS](https://img.shields.io/badge/Tailwind%20CSS-3-06B6D4?logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+[![License: PolyForm Noncommercial 1.0.0](https://img.shields.io/badge/License-PolyForm%20Noncommercial%201.0.0-blue.svg)](LICENSE)
 [![Stars](https://img.shields.io/github/stars/Afif718/Resumify?style=social)](https://github.com/Afif718/Resumify/stargazers)
 [![Forks](https://img.shields.io/github/forks/Afif718/Resumify?style=social)](https://github.com/Afif718/Resumify/network/members)
 
@@ -53,7 +53,7 @@ Many online CV and resume makers lock PDF exports behind subscriptions, require 
 |---|---|---|
 | **PDF Output Type** | **True Selectable-Text Vector PDF** | Often rasterized image PDFs or print-dialog only |
 | **Account / Sign-Up** | **None required** | Mandatory email sign-up before download |
-| **Paywalls & Watermarks** | **100% Free & Open Source (MIT)** | Blurred previews or paid "Export PDF" gates |
+| **Paywalls & Watermarks** | **100% Free (PolyForm Noncommercial 1.0.0)** | Blurred previews or paid "Export PDF" gates |
 | **ATS Parsing Safety** | Selectable text layers & classic single-column layouts | Table-heavy or flattened PDFs that scramble parsers |
 | **Privacy & Data Storage** | **100% Client-Side (`localStorage` + JSON)** | Uploaded to external servers & third-party trackers |
 | **Template Switching** | **Preserves all entered content** | Often forces re-entry or charges per template |
@@ -277,7 +277,11 @@ Contributions, bug reports, and new ATS-friendly template ideas are welcome:
 
 ## License & Author
 
-Licensed under the [MIT License](LICENSE).
+Licensed under the [PolyForm Noncommercial License 1.0.0](LICENSE) (<https://polyformproject.org/licenses/noncommercial/1.0.0>).
+
+> `Required Notice: Copyright M. H. A. Afif (https://afif.systemsage.tech/)`
+
+Permitted for any **noncommercial purpose** (personal use, research, study, hobby projects, educational/charitable/noncommercial organizations). See [LICENSE](LICENSE) for full terms and conditions.
 
 **M. H. A. Afif** — IT Professional  
 - [Website](https://afif.systemsage.tech/)

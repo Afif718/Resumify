@@ -10,7 +10,7 @@ import afifProfile from '../assets/afif-profile.jpg';
 export const About: React.FC = () => {
   useDocumentMeta(
     'About — Resumify',
-    'Learn about Resumify (Professional Resume & CV Studio), an open-source, privacy-first ATS resume builder created by M. H. A. Afif.'
+    'Learn about Resumify (Professional Resume & CV Studio), a privacy-first ATS resume builder created by M. H. A. Afif.'
   );
   return (
     <div className="min-h-screen bg-gradient-secondary">

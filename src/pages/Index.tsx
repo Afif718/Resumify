@@ -517,7 +517,7 @@ const Index = () => {
               <Link to="/about" className="text-text-secondary hover:text-foreground font-medium transition-colors">
                 M. H. A. Afif
               </Link>{' '}
-              &middot; MIT License
+              &middot; PolyForm Noncommercial 1.0.0
             </p>
           </div>
         </div>
